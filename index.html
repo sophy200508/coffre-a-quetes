@@ -1,0 +1,1110 @@
+<title>Le Coffre à Quêtes</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Layout : une colonne façon appli de tablette, cartes par rôle (coffre, quêtes, défis). */
+:root {
+  --bg: #EAF2FB;
+  --surface: #FFFFFF;
+  --surface-2: #F4F8FD;
+  --ink: #18264A;
+  --muted: #5A6A8C;
+  --line: #D3DFEE;
+  --accent: #2E74D8;
+  --accent-ink: #FFFFFF;
+  --gold: #F4B400;
+  --gold-soft: #FFF1C2;
+  --gold-ink: #5E4300;
+  --ok: #1F9A63;
+  --ok-soft: #DDF5E9;
+  --warn: #B86E00;
+  --warn-soft: #FFEFD6;
+  --bad: #D2453A;
+  --c-lecture: #7354D9;
+  --c-devoirs: #E0553C;
+  --c-construire: #D9800F;
+  --c-imaginer: #C93D8E;
+  --c-bouger: #1F9A63;
+  --shadow: 0 2px 0 rgba(24, 38, 74, .08), 0 8px 24px rgba(24, 38, 74, .06);
+  --f-display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+  --f-body: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --r: 18px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1630; --surface: #172347; --surface-2: #1D2B55; --ink: #EAF0FF; --muted: #9FB1D8;
+    --line: #2A3B6B; --accent: #6EA8FF; --accent-ink: #0E1630; --gold: #FFC83D; --gold-soft: #3A2F0E;
+    --gold-ink: #FFE29A; --ok: #4CD394; --ok-soft: #123B2B; --warn: #FFB547; --warn-soft: #3B2A10; --bad: #FF7A6E;
+    --c-lecture: #A08BFF; --c-devoirs: #FF8068; --c-construire: #FFAA45; --c-imaginer: #FF7CC4; --c-bouger: #4CD394;
+    --shadow: 0 2px 0 rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1630; --surface: #172347; --surface-2: #1D2B55; --ink: #EAF0FF; --muted: #9FB1D8;
+  --line: #2A3B6B; --accent: #6EA8FF; --accent-ink: #0E1630; --gold: #FFC83D; --gold-soft: #3A2F0E;
+  --gold-ink: #FFE29A; --ok: #4CD394; --ok-soft: #123B2B; --warn: #FFB547; --warn-soft: #3B2A10; --bad: #FF7A6E;
+  --c-lecture: #A08BFF; --c-devoirs: #FF8068; --c-construire: #FFAA45; --c-imaginer: #FF7CC4; --c-bouger: #4CD394;
+  --shadow: 0 2px 0 rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.25);
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--f-body); font-size: 16px; line-height: 1.5;
+}
+#app {
+  max-width: 720px; margin: 0 auto;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 18px;
+}
+h1, h2, h3 { font-family: var(--f-display); line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 7vw, 2.8rem); font-weight: 800; }
+h2 { font-size: 1.45rem; font-weight: 700; }
+h3 { font-size: 1.15rem; font-weight: 700; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: .9rem; }
+.num { font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.link { background: none; border: 0; padding: 6px 2px; color: var(--accent); font-weight: 800; }
+.btn {
+  border: 0; border-radius: 14px; padding: 14px 18px; font-weight: 800; font-size: 1.05rem;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 rgba(0,0,0,.18);
+  transition: transform .08s ease;
+}
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
+.btn.gold { background: var(--gold); color: #3B2A00; }
+.btn.ghost { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.btn.ok { background: var(--ok); color: #FFFFFF; }
+.btn.danger { background: var(--bad); color: #FFFFFF; }
+.btn.sm { padding: 9px 13px; font-size: .95rem; border-radius: 12px; }
+.btn.block { width: 100%; }
+
+.card { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.notice {
+  background: var(--gold-soft); color: var(--gold-ink); border-radius: 14px; padding: 12px 14px;
+  font-weight: 600; font-size: .95rem;
+}
+
+/* Accueil */
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand svg { flex: none; }
+.kids { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.kid-card {
+  border: 0; text-align: left; background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow);
+  padding: 18px; display: flex; flex-direction: column; gap: 10px;
+}
+.kid-card .face { font-size: 3rem; line-height: 1; }
+.kid-card .name { font-family: var(--f-display); font-size: 1.5rem; font-weight: 800; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 10px;
+  font-weight: 800; font-size: .85rem; background: var(--surface-2); color: var(--muted);
+}
+.pill.gold { background: var(--gold-soft); color: var(--gold-ink); }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+
+/* Profil enfant */
+.hero { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
+.hero .face { font-size: 4rem; line-height: 1; }
+.xp { height: 12px; background: var(--surface-2); border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.xp > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.chest {
+  display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center;
+  background: var(--gold-soft); color: var(--gold-ink); border-radius: var(--r); padding: 16px 18px;
+}
+.chest .big { font-family: var(--f-display); font-size: 2.6rem; font-weight: 800; line-height: 1; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 460px) { .actions { grid-template-columns: 1fr; } }
+
+.quest { display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: center; }
+.quest .cat { font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.quest p { min-width: 0; }
+.quest .reward { font-family: var(--f-display); font-weight: 800; font-size: 1.25rem; color: var(--gold-ink); }
+.quest .side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+@media (max-width: 460px) {
+  .quest { grid-template-columns: 1fr; }
+  .quest .side { flex-direction: row; justify-content: space-between; align-items: center; }
+}
+.quest.boss { box-shadow: var(--shadow), inset 0 0 0 3px var(--c-devoirs); }
+
+.track-steps { display: flex; align-items: center; gap: 8px; }
+.track-steps .step {
+  flex: 1; height: 40px; border-radius: 10px; display: grid; place-items: center; font-weight: 800;
+  background: var(--surface-2); color: var(--muted); box-shadow: inset 0 0 0 2px var(--line);
+}
+.track-steps .step.wait { background: var(--warn-soft); color: var(--warn); box-shadow: inset 0 0 0 2px var(--warn); }
+.track-steps .step.ok { background: var(--ok); color: #FFFFFF; box-shadow: none; }
+.track-steps .step.flag { flex: 0 0 52px; font-size: 1.3rem; background: var(--gold-soft); color: var(--gold-ink); }
+.track-steps .step.flag.ok { background: var(--gold); color: #3B2A00; }
+
+/* Quiz */
+.visual { font-size: clamp(1.8rem, 8vw, 2.6rem); line-height: 1.3; letter-spacing: .06em; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.visual span { overflow-wrap: anywhere; }
+.dots { display: flex; gap: 8px; }
+.dots span { width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
+.dots span.on { background: var(--accent); }
+.dots span.star { background: var(--gold); }
+.dots span.half { background: linear-gradient(90deg, var(--gold) 50%, var(--line) 50%); }
+.question { font-family: var(--f-display); font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 700; line-height: 1.2; }
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 460px) { .options { grid-template-columns: 1fr; } }
+.opt {
+  border: 0; border-radius: 16px; padding: 18px 14px; font-size: 1.25rem; font-weight: 800;
+  background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 2px var(--line);
+}
+.opt:disabled { opacity: 1; }
+.opt:disabled:not(.right):not(.wrong) { opacity: .55; }
+.opt.wrong { background: var(--surface-2); color: var(--muted); text-decoration: line-through; box-shadow: inset 0 0 0 2px var(--bad); }
+.opt.right { background: var(--ok-soft); color: var(--ok); box-shadow: inset 0 0 0 3px var(--ok); }
+.feedback { border-radius: 14px; padding: 12px 14px; font-weight: 700; }
+.feedback.ok { background: var(--ok-soft); color: var(--ok); }
+.feedback.try { background: var(--warn-soft); color: var(--warn); }
+
+/* Minuteur */
+.timer { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.ring { width: min(260px, 70vw); height: auto; max-width: 100%; }
+.ring .track { stroke: var(--line); }
+.ring .fill { stroke: var(--gold); transition: stroke-dashoffset 1s linear; }
+.ring text { fill: var(--ink); font-family: var(--f-display); font-weight: 800; }
+
+/* Code parent */
+.pin-dots { display: flex; gap: 14px; justify-content: center; }
+.pin-dots span { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted); }
+.pin-dots span.on { background: var(--ink); box-shadow: none; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 320px; margin: 0 auto; width: 100%; }
+.keypad button {
+  border: 0; border-radius: 16px; padding: 16px 0; font-size: 1.5rem; font-weight: 800;
+  background: var(--surface); box-shadow: var(--shadow);
+}
+.shake { animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* Espace parent */
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tab { border: 0; border-radius: 999px; padding: 8px 14px; font-weight: 800; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--bg); box-shadow: none; }
+.field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .9rem; min-width: 0; }
+.field input, .field select {
+  font: inherit; font-weight: 600; color: var(--ink); background: var(--surface-2);
+  border: 2px solid var(--line); border-radius: 12px; padding: 9px 11px; width: 100%; min-width: 0;
+}
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.pending { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+@media (max-width: 460px) { .pending { grid-template-columns: auto 1fr; } .pending .row { grid-column: 1 / -1; } }
+.avatar-btn { font-size: 2.2rem; line-height: 1; border: 0; background: var(--surface-2); border-radius: 14px; padding: 8px 10px; }
+hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; }
+
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 50; }
+.confetti i { position: absolute; top: -12px; width: 10px; height: 14px; border-radius: 3px; animation: fall 1.6s ease-in forwards; }
+@keyframes fall { to { transform: translateY(105vh) rotate(540deg); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+  .shake { animation: none; }
+  .ring .fill { transition: none; }
+}
+</style>
+
+<main id="app" aria-live="polite"></main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Données de base ---------- */
+  const KEY = "coffre-a-quetes-v1";
+  const CATS = {
+    lecture:    { label: "Lire",            color: "var(--c-lecture)" },
+    devoirs:    { label: "Devoirs",         color: "var(--c-devoirs)" },
+    construire: { label: "Construire",      color: "var(--c-construire)" },
+    imaginer:   { label: "Imaginer",        color: "var(--c-imaginer)" },
+    bouger:     { label: "Bouger et aider", color: "var(--c-bouger)" }
+  };
+  const AVATARS = ["🎮", "🧱", "🕹️", "🦊", "🐼", "🦁", "🐙", "🦖", "🦕", "🤖", "🐧", "🦄", "🐢", "🦉", "🐬", "🚀", "⚽"];
+  const LEVELS = ["Débutant", "Joueur", "Bâtisseur", "Pro", "Expert", "Maître", "Légende"];
+  const LEVELS_YOUNG = ["Œuf de dino", "Bébé dino", "Petit raptor", "Tricératops", "Robot géant", "T-Rex", "Roi des dinos"];
+  const YOUNG_QUESTS = [
+    { cat: "lecture", maxAge: 7, title: "Lire avec un parent", desc: "Lis une page, ou écoute une histoire de dinosaures, avec un parent. Puis raconte ce qui se passe.", reward: 15 },
+    { cat: "construire", maxAge: 7, title: "Construire un robot", desc: "En Lego, en carton ou en pâte à modeler. Montre-le et explique comment il se transforme.", reward: 15 },
+    { cat: "imaginer", maxAge: 7, title: "Dessiner ton dinosaure", desc: "Dessine un dinosaure et invente-lui un nom.", reward: 10 },
+    { cat: "bouger", maxAge: 7, title: "La marche du dinosaure", desc: "10 minutes à bouger dehors : courir, sauter, grimper comme un dino !", reward: 10 }
+  ];
+  const PARCOURS_GOAL = 3;   /* quêtes validées dans la journée pour atteindre le drapeau */
+  const PARCOURS_BONUS = 10; /* minutes offertes au drapeau */
+  const STUDIO_QUESTS = [
+    { cat: "construire", minAge: 10, title: "Créer dans Roblox Studio", desc: "30 minutes à construire ou modifier ton propre jeu (un obby, une maison, un parcours). Montre-le à un parent.", reward: 25 },
+    { cat: "imaginer", minAge: 10, title: "Apprendre à coder un objet", desc: "Suis un tutoriel pour qu'un objet bouge, change de couleur ou donne des points. Explique à un parent comment ton code marche.", reward: 25 }
+  ];
+
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  function dayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function yesterdayKey() { const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function clampInt(v, min, max, fallback) {
+    const n = parseInt(v, 10);
+    if (isNaN(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function defaultState() {
+    return {
+      version: 6,
+      pin: null,
+      example: true,
+      settings: { dailyCap: 90, quizReward: 5, quizPerDay: 3, bonusMin: 5 },
+      kids: [
+        { id: uid(), name: "Grand", age: 11, cap: 90, avatar: "🎮", minutes: 0, xp: 0, streak: 0, lastActive: null, days: {} },
+        { id: uid(), name: "Petit", age: 6, cap: 45, avatar: "🦖", minutes: 0, xp: 0, streak: 0, lastActive: null, days: {} }
+      ],
+      quests: [
+        { id: uid(), cat: "devoirs", title: "Boss des devoirs", desc: "Tous les devoirs du jour sont faits et vérifiés par un parent.", reward: 30 },
+        { id: uid(), cat: "lecture", minAge: 8, title: "Lire 15 minutes", desc: "Un livre, une BD ou un magazine. Ensuite, raconte-le à un parent en 3 phrases.", reward: 20 },
+        { id: uid(), cat: "construire", minAge: 8, title: "Construire quelque chose", desc: "Lego, carton, cabane, maquette… Montre ta création.", reward: 20 },
+        { id: uid(), cat: "imaginer", minAge: 8, title: "Créer une histoire ou un dessin", desc: "Invente, dessine ou écris au moins une page.", reward: 15 },
+        { id: uid(), cat: "bouger", minAge: 8, title: "Jouer dehors ou faire du sport", desc: "30 minutes à bouger.", reward: 15 },
+        { id: uid(), cat: "bouger", title: "Coup de main à la maison", desc: "Mettre la table, ranger, aider à cuisiner.", reward: 10 }
+      ].concat(YOUNG_QUESTS, STUDIO_QUESTS).map(function (q) { return Object.assign({ id: uid() }, q); }),
+      session: null
+    };
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return defaultState();
+      const s = JSON.parse(raw);
+      const d = defaultState();
+      s.settings = Object.assign(d.settings, s.settings || {});
+      s.kids = Array.isArray(s.kids) ? s.kids : d.kids;
+      s.quests = Array.isArray(s.quests) ? s.quests : d.quests;
+      if (!s.version || s.version < 2) {
+        STUDIO_QUESTS.forEach(function (q) { s.quests.push(Object.assign({ id: uid() }, q)); });
+        s.version = 2;
+      }
+      if (s.version < 3) {
+        s.quests.forEach(function (q) { if (["Lire 15 minutes", "Construire quelque chose", "Créer une histoire ou un dessin", "Jouer dehors ou faire du sport"].indexOf(q.title) >= 0 && q.minAge === undefined) q.minAge = 8; });
+        YOUNG_QUESTS.forEach(function (q) { s.quests.push(Object.assign({ id: uid() }, q)); });
+        s.version = 3;
+      }
+      if (s.version < 4) {
+        s.kids.forEach(function (k) {
+          if (k.name === "Aîné") { k.name = "Grand"; k.age = 11; }
+          if (k.name === "Cadet") { k.name = "Petit"; k.age = 6; k.cap = k.cap || 45; }
+        });
+        s.version = 4;
+      }
+      if (s.version < 5) {
+        /* Remise à zéro unique des niveaux et des séries avant le début de l'essai. */
+        s.kids.forEach(function (k) { k.xp = 0; k.streak = 0; k.lastActive = null; });
+        s.version = 5;
+      }
+      if (s.version < 6) {
+        /* Remise à zéro unique des coffres avant le début de l'essai. */
+        s.kids.forEach(function (k) { k.minutes = 0; });
+        s.version = 6;
+      }
+      return s;
+    } catch (e) { return defaultState(); }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* stockage indisponible : l'appli marche quand même */ }
+  }
+
+  let state = load();
+  save(); /* enregistre tout de suite la version à jour, pour que chaque remise à zéro ne s'applique qu'une fois */
+  const ui = { view: "home", kidId: null, quiz: null, pin: "", pinMode: "enter", pinFirst: "", pinError: false, tab: "valider", confirm: null, flash: null };
+  let audioCtx = null;
+  let tickTimer = null;
+
+  function kidById(id) { return state.kids.find(function (k) { return k.id === id; }); }
+  function today(kid) {
+    const t = dayKey();
+    if (!kid.days) kid.days = {};
+    if (!kid.days[t]) kid.days[t] = { q: {}, quizzes: 0, earned: 0, bonus: 0 };
+    const keys = Object.keys(kid.days).sort();
+    while (keys.length > 14) delete kid.days[keys.shift()];
+    return kid.days[t];
+  }
+  function level(kid) {
+    const lv = Math.floor(kid.xp / 100) + 1;
+    const names = kid.age <= 8 ? LEVELS_YOUNG : LEVELS;
+    return { lv: lv, title: names[Math.min(lv - 1, names.length - 1)], pct: kid.xp % 100 };
+  }
+  function capFor(kid) { return kid.cap || state.settings.dailyCap; }
+  function questFits(q, kid) {
+    return (!q.minAge || kid.age >= q.minAge) && (!q.maxAge || kid.age <= q.maxAge);
+  }
+  function touchStreak(kid) {
+    const t = dayKey();
+    if (kid.lastActive === t) return;
+    kid.streak = kid.lastActive === yesterdayKey() ? (kid.streak || 0) + 1 : 1;
+    kid.lastActive = t;
+  }
+  /* Ajoute des minutes gagnées en respectant le plafond quotidien. Renvoie les minutes réellement ajoutées. */
+  function award(kid, minutes, xp) {
+    const d = today(kid);
+    const room = Math.max(0, capFor(kid) - d.earned);
+    const add = Math.min(minutes, room);
+    kid.minutes += add;
+    d.earned += add;
+    kid.xp += xp;
+    touchStreak(kid);
+    return add;
+  }
+
+  /* ---------- Questions ---------- */
+  function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function numOptions(ans, spread, small) {
+    const set = new Set([ans]);
+    const deltas = small ? shuffle([1, -1, 2, -2, 3]) : shuffle([1, -1, 2, -2, spread, -spread, 10, -10]);
+    for (let i = 0; i < deltas.length && set.size < 4; i++) { const v = ans + deltas[i]; if (v >= 0) set.add(v); }
+    return shuffle(Array.from(set).map(String));
+  }
+  function mathQuestion(age) {
+    let q, ans, spread = 3;
+    if (age <= 6) {
+      const pics = [["🦖", "Combien de dinosaures ?"], ["🦕", "Combien de dinosaures ?"], ["🤖", "Combien de robots ?"], ["🥚", "Combien d'œufs de dino ?"]][rnd(0, 3)];
+      if (Math.random() < .55) {
+        const n = rnd(3, 9);
+        return { q: pics[1], visual: pics[0].repeat(n), options: numOptions(n, 1, true), answer: String(n), hint: "Compte avec ton doigt, un par un." };
+      }
+      const a = rnd(1, 5), b = rnd(1, 4);
+      return { q: a + " + " + b + " = ?", say: "Combien font " + a + " plus " + b + " ?", visual: pics[0].repeat(a) + " + " + pics[0].repeat(b), options: numOptions(a + b, 1, true), answer: String(a + b), hint: "Compte tous les dessins ensemble." };
+    }
+    if (age <= 7) {
+      if (Math.random() < .5) { const a = rnd(1, 10), b = rnd(1, 10); q = a + " + " + b + " = ?"; ans = a + b; }
+      else { const a = rnd(6, 20), b = rnd(1, a - 1); q = a + " − " + b + " = ?"; ans = a - b; }
+    } else if (age <= 9) {
+      const r = Math.random();
+      if (r < .35) { const a = rnd(2, 5), b = rnd(2, 10); q = a + " × " + b + " = ?"; ans = a * b; spread = a; }
+      else if (r < .7) { const a = rnd(12, 60), b = rnd(8, 39); q = a + " + " + b + " = ?"; ans = a + b; }
+      else { const a = rnd(30, 99), b = rnd(5, 29); q = a + " − " + b + " = ?"; ans = a - b; }
+    } else {
+      const r = Math.random();
+      if (r < .4) { const a = rnd(3, 10), b = rnd(3, 10); q = a + " × " + b + " = ?"; ans = a * b; spread = a; }
+      else if (r < .7) { const b = rnd(3, 9), c = rnd(3, 10); q = (b * c) + " ÷ " + b + " = ?"; ans = c; }
+      else { const parts = [2, 4, 5, 10][rnd(0, 3)], total = parts * rnd(3, 12); q = "1/" + parts + " de " + total + " = ?"; ans = total / parts; spread = 5; }
+    }
+    return { q: q, options: numOptions(ans, spread), answer: String(ans), hint: "Prends ton temps et vérifie ton calcul." };
+  }
+  /* Le premier élément de "o" est la bonne réponse. */
+  const BANK = {
+    toutpetit: [
+      { q: "Quel dinosaure a trois cornes sur la tête ?", o: ["le tricératops", "le T-Rex", "le diplodocus"] },
+      { q: "Quel dinosaure avait un très long cou ?", o: ["le diplodocus", "le T-Rex", "le tricératops"] },
+      { q: "Les bébés dinosaures sortaient…", o: ["d'un œuf", "d'une fleur", "d'une boîte"] },
+      { q: "Le T-Rex mangeait…", o: ["de la viande", "des bonbons", "des pizzas"] },
+      { q: "Les dinosaures vivaient il y a…", o: ["très, très longtemps", "hier", "une semaine"] },
+      { q: "Qui est le plus grand ?", o: ["🦕 le diplodocus", "🐈 le chat", "🐜 la fourmi"] },
+      { q: "Un robot qui se transforme peut devenir…", o: ["une voiture 🚗", "un nuage ☁️", "une banane 🍌"] },
+      { q: "Un robot a besoin de quoi pour bouger ?", o: ["d'énergie 🔋", "de dormir 😴", "de bonbons 🍬"] },
+      { q: "Combien de roues a une voiture ?", o: ["4", "2", "3"] },
+      { q: "Quelle forme a une roue ?", o: ["un rond ⚪", "un carré 🟥", "un triangle 🔺"] },
+      { q: "Quel mot commence comme « dino » ?", o: ["dodo", "moto", "rat"] },
+      { q: "Quel mot finit comme « robot » ?", o: ["vélo", "table", "lune"] }
+    ],
+    petit: [
+      { q: "Quel mot est bien écrit ?", o: ["maison", "maizon", "méson"] },
+      { q: "Quel mot est bien écrit ?", o: ["bateau", "bato", "batau"] },
+      { q: "Quel mot est bien écrit ?", o: ["lapin", "lapain", "lapun"] },
+      { q: "Quel animal vit dans l'eau ?", o: ["le poisson", "le chien", "le lapin"] },
+      { q: "Combien de pattes a une araignée ?", o: ["8", "6", "4"] },
+      { q: "Quelle saison vient après l'hiver ?", o: ["le printemps", "l'été", "l'automne"] },
+      { q: "Quel est le contraire de « grand » ?", o: ["petit", "gros", "long"] },
+      { q: "Combien de jours y a-t-il dans une semaine ?", o: ["7", "5", "10"] }
+    ],
+    moyen: [
+      { q: "Il ___ un vélo rouge.", o: ["a", "à"], hint: "Astuce : remplace par « avait ». Si la phrase marche, on écrit « a »." },
+      { q: "Je vais ___ l'école.", o: ["à", "a"], hint: "Astuce : remplace par « avait ». Si la phrase ne marche pas, on écrit « à »." },
+      { q: "Le chat ___ le chien jouent ensemble.", o: ["et", "est"], hint: "Astuce : remplace par « et puis ». Si ça marche, on écrit « et »." },
+      { q: "Le ciel ___ bleu.", o: ["est", "et"], hint: "Astuce : remplace par « était ». Si ça marche, on écrit « est »." },
+      { q: "Le pluriel de « un cheval », c'est…", o: ["des chevaux", "des chevals", "des chevaus"] },
+      { q: "Quelle est la capitale de la France ?", o: ["Paris", "Lyon", "Marseille"] },
+      { q: "Quelle planète est la plus proche du Soleil ?", o: ["Mercure", "Mars", "Vénus"] },
+      { q: "Combien de minutes y a-t-il dans une heure ?", o: ["60", "100", "30"] },
+      { q: "« Chanter » avec « nous » au présent :", o: ["nous chantons", "nous chantont", "nous chantez"] },
+      { q: "Le féminin de « acteur », c'est…", o: ["actrice", "acteuse", "acteure"] }
+    ],
+    grand: [
+      { q: "Ils ___ partis tôt ce matin.", o: ["sont", "son"], hint: "Astuce : remplace par « étaient ». Si ça marche, on écrit « sont »." },
+      { q: "Il a oublié ___ cartable.", o: ["son", "sont"], hint: "Astuce : remplace par « mon ». Si ça marche, on écrit « son »." },
+      { q: "Mes cousins ___ gagné le match.", o: ["ont", "on"], hint: "Astuce : remplace par « avaient ». Si ça marche, on écrit « ont »." },
+      { q: "« Je finis » au passé composé :", o: ["j'ai fini", "j'ai finis", "je suis fini"] },
+      { q: "« Nous allons » au futur :", o: ["nous irons", "nous allerons", "nous irions"] },
+      { q: "Quel mot est un adjectif ?", o: ["rapide", "courir", "vite"] },
+      { q: "Combien font 25 % de 80 ?", o: ["20", "25", "40"] },
+      { q: "Quel est le plus grand océan du monde ?", o: ["le Pacifique", "l'Atlantique", "l'océan Indien"] },
+      { q: "À quelle température l'eau bout-elle au niveau de la mer ?", o: ["100 °C", "50 °C", "0 °C"] },
+      { q: "Qui a écrit « Le Petit Prince » ?", o: ["Antoine de Saint-Exupéry", "Victor Hugo", "Jules Verne"] },
+      { q: "Combien de côtés a un hexagone ?", o: ["6", "5", "8"] },
+      { q: "Quelle est la capitale de l'Italie ?", o: ["Rome", "Milan", "Venise"] },
+      { q: "Quel organe pompe le sang dans le corps ?", o: ["le cœur", "les poumons", "le foie"] },
+      { q: "Les plantes fabriquent de l'oxygène grâce à…", o: ["la photosynthèse", "la digestion", "l'évaporation"] },
+      { q: "Ton avatar court à 4 cases par seconde. Combien de cases en 15 secondes ?", o: ["60", "19", "45"] },
+      { q: "Un obby a 48 étapes. Tu en as passé 12. Quelle fraction as-tu faite ?", o: ["1/4", "1/3", "1/12"] },
+      { q: "Tu as 250 pièces. Une épée coûte 75 pièces. Combien d'épées peux-tu acheter ?", o: ["3", "4", "2"] },
+      { q: "Ton jeu a eu 1 200 visites lundi et 1 500 mardi. De combien a-t-il augmenté ?", o: ["300", "200", "2 700"] },
+      { q: "Un bloc fait 4 studs de côté. Combien de studs fait le tour du carré ?", o: ["16", "8", "12"] },
+      { q: "Dans un programme, une boucle « répéter 5 fois » contient « avancer de 3 ». De combien avance-t-on ?", o: ["15", "8", "5"] },
+      { q: "Un jeu vidéo, c'est surtout fait par…", o: ["des programmeurs, des graphistes et des game designers", "des robots seuls", "des joueurs qui gagnent"] },
+      { q: "Quel est le synonyme de « construire » ?", o: ["bâtir", "détruire", "jouer"] },
+      { q: "« Ils (créer) un jeu » au passé composé :", o: ["ils ont créé", "ils ont créer", "ils sont créé"] },
+      { q: "Combien de secondes y a-t-il dans 3 minutes ?", o: ["180", "300", "120"] }
+    ]
+  };
+  /* Questions dans l'univers Roblox (10 ans et plus). Le premier élément de "o" est la bonne réponse. */
+  const ROBLOX = [
+    { q: "Quel langage de programmation utilise-t-on dans Roblox Studio ?", o: ["Luau, dérivé de Lua", "Python", "le français"] },
+    { q: "Dans Roblox, l'unité de longueur s'appelle…", o: ["le stud", "le mètre", "le pixel"] },
+    { q: "Dans Roblox Studio, un objet de base (bloc, sphère, cylindre) s'appelle…", o: ["une Part", "un Sprite", "un Pixel"] },
+    { q: "Dans un script, print(\"Bonjour\") sert à…", o: ["afficher « Bonjour » dans la fenêtre Output", "supprimer le jeu", "envoyer un message à tous les joueurs"], hint: "« print » veut dire « imprimer » ou « afficher » en anglais." },
+    { q: "Dans un programme, une variable sert à…", o: ["garder une valeur en mémoire (score, vies…)", "dessiner le décor", "couper le son"] },
+    { q: "Un « bug » dans un jeu, c'est…", o: ["une erreur dans le programme", "un nouveau niveau", "un bonus caché"] },
+    { q: "Le code dit : si le score est au moins 100, afficher « Gagné ». Ton score est 99. Que se passe-t-il ?", o: ["rien : il manque 1 point", "« Gagné » s'affiche", "le jeu plante"], hint: "« Au moins 100 » veut dire 100 ou plus." },
+    { q: "Une boucle répète 4 fois « créer 3 blocs ». Combien de blocs sont créés ?", o: ["12", "7", "43"] },
+    { q: "Un objet tourne de 90° à chaque clic. Combien de clics pour faire un tour complet ?", o: ["4", "3", "90"], hint: "Un tour complet fait 360°." },
+    { q: "Ton obby a 3 mondes de 15 étapes. Combien d'étapes en tout ?", o: ["45", "18", "35"] },
+    { q: "Une Part mesure 4 × 2 × 1 studs. Quel est son volume ?", o: ["8 studs cubes", "7 studs cubes", "16 studs cubes"], hint: "Volume = longueur × largeur × hauteur." },
+    { q: "Un objet monte de la hauteur Y = 10 à Y = 25. De combien est-il monté ?", o: ["15 studs", "35 studs", "25 studs"] },
+    { q: "Ton jeu donne 5 points par pièce. Tu ramasses 23 pièces. Quel est ton score ?", o: ["115", "28", "105"] },
+    { q: "Une manche dure 90 secondes. Combien de manches complètes en 6 minutes ?", o: ["4", "6", "3"], hint: "6 minutes = 360 secondes." },
+    { q: "Un pass de jeu coûte 400 Robux. Avec 25 % de réduction, il coûte…", o: ["300 Robux", "375 Robux", "100 Robux"], hint: "25 %, c'est un quart." },
+    { q: "Ton jeu a 2 400 visites. La moitié des joueurs a fini le niveau 1. Combien l'ont fini ?", o: ["1 200", "1 400", "600"] },
+    { q: "Un inconnu te promet des Robux gratuits contre ton mot de passe. Que fais-tu ?", o: ["je refuse et je préviens un parent", "je donne mon mot de passe", "je donne celui d'un ami"], hint: "Personne n'a besoin de ton mot de passe, jamais." },
+    { q: "Un joueur est méchant avec toi dans le chat. Que fais-tu ?", o: ["je le bloque, je le signale et j'en parle à un parent", "je lui réponds méchamment", "je lui donne mon adresse"] },
+    { q: "Quelle phrase est bien écrite ?", o: ["Ils ont joué à Roblox.", "Ils ont jouer à Roblox.", "Ils ont jouaient à Roblox."], hint: "Remplace par « mordu » : ils ont mordu. On écrit donc « joué »." },
+    { q: "Quelle phrase est bien écrite ?", o: ["J'ai construit des maisons.", "J'ai construit des maison.", "J'ai construis des maisons."] }
+  ];
+  /* Questions dinosaures (7 ans et moins). Le premier élément de "o" est la bonne réponse. */
+  const DINOS = [
+    { q: "Le stégosaure avait sur le dos…", o: ["de grandes plaques", "des ailes", "une carapace"] },
+    { q: "Le diplodocus mangeait…", o: ["des plantes 🌿", "de la viande 🍖", "des frites 🍟"] },
+    { q: "Le tricératops mangeait…", o: ["des plantes 🌿", "de la viande 🍖", "des bonbons 🍬"] },
+    { q: "Le T-Rex avait des bras…", o: ["tout petits", "très longs", "avec des ailes"] },
+    { q: "Le T-Rex marchait sur…", o: ["2 pattes", "4 pattes", "des roues"] },
+    { q: "Le diplodocus marchait sur…", o: ["4 pattes", "2 pattes", "1 patte"] },
+    { q: "Un dinosaure qui mange des plantes, c'est un…", o: ["herbivore", "carnivore", "robot"] },
+    { q: "Un dinosaure qui mange de la viande, c'est un…", o: ["carnivore", "herbivore", "dessert"] },
+    { q: "Les savants qui cherchent les os de dinosaures s'appellent…", o: ["des paléontologues", "des pompiers", "des boulangers"] },
+    { q: "Aujourd'hui, on trouve les os de dinosaures…", o: ["dans la terre et les roches", "au supermarché", "dans les nuages"] },
+    { q: "Quel animal d'aujourd'hui est un cousin des dinosaures ?", o: ["l'oiseau 🐦", "le chat 🐈", "le poisson 🐟"], hint: "Il a des plumes et pond des œufs." },
+    { q: "L'ankylosaure avait au bout de la queue…", o: ["une grosse massue", "une fleur", "une plume"] },
+    { q: "Le vélociraptor était…", o: ["petit et rapide", "énorme et lent", "un poisson"] },
+    { q: "Le spinosaure avait sur le dos…", o: ["une grande voile", "des roues", "une maison"] },
+    { q: "Le brachiosaure était très…", o: ["grand", "petit", "bleu"] },
+    { q: "Le ptéranodon vivait avec les dinosaures. Il pouvait…", o: ["voler", "parler", "rouler"] },
+    { q: "Pourquoi ne voit-on plus de dinosaures géants ?", o: ["ils ont disparu il y a très longtemps", "ils sont en vacances", "ils dorment"] },
+    { q: "Qui est le plus petit ?", o: ["🐣 un bébé dinosaure", "🦕 un diplodocus", "🦖 un T-Rex"] },
+    { q: "Un dinosaure a 4 pattes. Combien de pattes pour 2 dinosaures ?", o: ["8", "6", "4"], hint: "Compte 4, puis encore 4." },
+    { q: "Quel mot commence comme « T-Rex » ?", o: ["tapis", "lune", "sac"] },
+    { q: "Quel mot finit comme « dino » ?", o: ["piano", "chat", "lune"] }
+  ];
+  function bankFor(age) {
+    if (age <= 6) return BANK.toutpetit.concat(BANK.petit.slice(3));
+    if (age <= 7) return BANK.petit.concat(BANK.toutpetit.slice(0, 6));
+    if (age <= 9) return BANK.petit.concat(BANK.moyen);
+    return BANK.moyen.concat(BANK.grand);
+  }
+  function makeQuiz(age, count) {
+    let pool = shuffle(bankFor(age));
+    const qs = [];
+    const seen = new Set();
+    /* Thème favori : au moins 2 questions par défi (1 pour le défi bonus). */
+    const theme = age >= 10 ? ROBLOX : age <= 7 ? DINOS : null;
+    if (theme) {
+      shuffle(theme).slice(0, count >= 5 ? 2 : 1).forEach(function (b) {
+        seen.add(b.q + "|" + b.o[0]);
+        qs.push({ q: b.q, options: shuffle(b.o), answer: b.o[0], hint: b.hint || (age <= 7 ? "Écoute bien la question." : "Relis bien la question.") });
+      });
+      pool = shuffle(pool.concat(theme));
+    }
+    let guard = 0;
+    while (qs.length < count && guard++ < 50) {
+      let item;
+      if (Math.random() < .55 || !pool.length) item = mathQuestion(age);
+      else { const b = pool.pop(); item = { q: b.q, options: shuffle(b.o), answer: b.o[0], hint: b.hint || (age <= 7 ? "Écoute bien la question." : "Relis bien la question.") }; }
+      const sig = item.visual ? item.q : item.q + "|" + item.answer; /* évite deux « Combien de… ? » identiques */
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      qs.push(item);
+    }
+    return shuffle(qs);
+  }
+
+  /* ---------- Petits effets ---------- */
+  function celebrate() {
+    const box = document.createElement("div");
+    box.className = "confetti";
+    const colors = ["var(--gold)", "var(--accent)", "var(--c-imaginer)", "var(--c-bouger)", "var(--c-lecture)"];
+    for (let i = 0; i < 40; i++) {
+      const p = document.createElement("i");
+      p.style.left = Math.random() * 100 + "%";
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = (Math.random() * .4) + "s";
+      box.appendChild(p);
+    }
+    document.body.appendChild(box);
+    setTimeout(function () { box.remove(); }, 2200);
+  }
+  function unlockAudio() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) { audioCtx = null; }
+  }
+  function chime() {
+    if (!audioCtx) return;
+    try {
+      [0, .35, .7].forEach(function (t, i) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = [660, 784, 988][i];
+        g.gain.setValueAtTime(.0001, audioCtx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(.25, audioCtx.currentTime + t + .02);
+        g.gain.exponentialRampToValueAtTime(.0001, audioCtx.currentTime + t + .3);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + .32);
+      });
+    } catch (e) { /* son facultatif */ }
+  }
+
+  /* Lecture à voix haute, pour les enfants qui ne lisent pas encore seuls. */
+  function canSpeak() { return typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance !== "undefined"; }
+  function speak(text) {
+    if (!canSpeak()) return;
+    try {
+      const clean = text.replace(/___/g, "…").replace(/[«»]/g, "").replace(/\p{Extended_Pictographic}/gu, "");
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = "fr-FR"; u.rate = .9;
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* voix facultative */ }
+  }
+  function speakQuestion() {
+    const z = ui.quiz; if (!z || z.finished) return;
+    const q = z.qs[z.i];
+    speak((q.say || q.q) + " " + q.options.join(", ou, "));
+  }
+  function youngQuiz() { const z = ui.quiz, k = z && kidById(z.kidId); return k && k.age <= 7; }
+
+  /* ---------- Vues ---------- */
+  const chestSvg = function (size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 64 64" aria-hidden="true">' +
+      '<rect x="6" y="26" width="52" height="30" rx="5" fill="#B5651D"/>' +
+      '<path d="M6 30c0-12 10-20 26-20s26 8 26 20z" fill="#D9822B"/>' +
+      '<rect x="6" y="28" width="52" height="6" fill="#F4B400"/>' +
+      '<rect x="27" y="30" width="10" height="13" rx="2" fill="#F4B400"/>' +
+      '<circle cx="32" cy="36" r="2" fill="#5E4300"/>' +
+      '<rect x="14" y="10" width="4" height="46" fill="#8C4A12" opacity=".35"/>' +
+      '<rect x="46" y="10" width="4" height="46" fill="#8C4A12" opacity=".35"/></svg>';
+  };
+
+  function viewHome() {
+    let h = '<div class="bar"><div class="brand">' + chestSvg(52) + '<h1>Le Coffre à Quêtes</h1></div>' +
+      '<button class="link" data-a="parent">Espace parent</button></div>';
+    if (state.example) {
+      h += '<p class="notice">Ce sont des profils d\'exemple. Dans l\'espace parent, onglet Enfants, mets le vrai prénom de chaque enfant : il reste enregistré sur cet appareil uniquement.</p>';
+    }
+    const s = activeSession();
+    if (s) {
+      const k = kidById(s.kidId);
+      if (k) h += '<button class="card bar" style="border:0;text-align:left" data-a="openTimer"><span><strong>' + esc(k.name) + '</strong> a une session d\'écran en cours.</span><span class="pill gold">Voir le minuteur</span></button>';
+    }
+    h += '<h2>Qui joue ?</h2><div class="kids">';
+    state.kids.forEach(function (k) {
+      const L = level(k);
+      h += '<button class="kid-card" data-a="kid" data-id="' + k.id + '">' +
+        '<span class="face">' + esc(k.avatar) + '</span>' +
+        '<span class="name">' + esc(k.name) + '</span>' +
+        '<span class="row"><span class="pill gold num">' + k.minutes + ' min au coffre</span>' +
+        '<span class="pill">Niv. ' + L.lv + '</span></span></button>';
+    });
+    if (!state.kids.length) h += '<p class="muted">Aucun enfant pour l\'instant. Ajoute-les dans l\'espace parent.</p>';
+    h += '</div>';
+    h += '<p class="muted small">Comment ça marche : les quêtes et les défis remplissent le coffre. Les minutes du coffre servent à jouer sur les écrans.</p>';
+    return h;
+  }
+
+  function viewKid() {
+    const k = kidById(ui.kidId);
+    if (!k) { ui.view = "home"; return viewHome(); }
+    const d = today(k), L = level(k), st = state.settings;
+    const s = activeSession();
+    const quizLeft = Math.max(0, st.quizPerDay - d.quizzes);
+    let h = '<div class="bar"><button class="link" data-a="home">‹ Changer de joueur</button>' +
+      '<button class="link" data-a="parent">Espace parent</button></div>';
+    if (ui.flash) { h += '<p class="feedback ok">' + esc(ui.flash) + '</p>'; ui.flash = null; }
+    h += '<section class="card hero"><span class="face">' + esc(k.avatar) + '</span><div class="stack" style="gap:6px">' +
+      '<h1 style="font-size:2rem">' + esc(k.name) + '</h1>' +
+      '<p class="muted"><strong>Niveau ' + L.lv + '</strong> · ' + L.title + (k.streak > 1 ? ' · série de ' + k.streak + ' jours' : '') + '</p>' +
+      '<div class="xp" role="progressbar" aria-valuenow="' + L.pct + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + L.pct + '%"></span></div>' +
+      '<p class="muted small num">' + L.pct + ' / 100 points avant le niveau ' + (L.lv + 1) + '</p></div></section>';
+    h += '<section class="chest">' + chestSvg(64) + '<div><div class="big num">' + k.minutes + ' min</div>' +
+      '<p>dans ton coffre · gagnées aujourd\'hui : <span class="num">' + d.earned + ' / ' + capFor(k) + '</span></p></div></section>';
+    h += '<div class="actions">' +
+      (s && s.kidId === k.id
+        ? '<button class="btn gold" data-a="openTimer">Revenir au minuteur</button>'
+        : '<button class="btn gold" data-a="spendMenu"' + (k.minutes < 5 || s ? ' disabled' : '') + '>Utiliser mes minutes</button>') +
+      '<button class="btn" data-a="quiz"' + (quizLeft ? '' : ' disabled') + '>Défi éclair · +' + st.quizReward + ' min<br><span class="small" style="font-weight:600">encore ' + quizLeft + ' aujourd\'hui</span></button></div>';
+    if (s && s.kidId !== k.id) h += '<p class="muted small">Un autre joueur utilise déjà ses minutes.</p>';
+    if (ui.confirm && ui.confirm.type === "spend") {
+      const choices = [10, 15, 20, 30, 45, 60].filter(function (m) { return m <= k.minutes; });
+      h += '<section class="card stack"><h3>Combien de minutes veux-tu utiliser ?</h3><div class="row">' +
+        choices.map(function (m) { return '<button class="btn sm gold num" data-a="spend" data-m="' + m + '">' + m + ' min</button>'; }).join("") +
+        '<button class="btn sm ghost" data-a="cancel">Annuler</button></div>' +
+        '<p class="muted small">Les minutes sortent du coffre maintenant. Si tu t\'arrêtes avant la fin, celles qui restent y retournent.</p></section>';
+    }
+    const okCount = Object.keys(d.q).filter(function (id) { return d.q[id] === "ok"; }).length;
+    const pendCount = Object.keys(d.q).filter(function (id) { return d.q[id] === "pending"; }).length;
+    h += '<section class="card stack"><div class="bar"><h3>Parcours du jour</h3><span class="pill gold num">Drapeau : +' + PARCOURS_BONUS + ' min</span></div><div class="track-steps">';
+    for (let i = 0; i < PARCOURS_GOAL; i++) {
+      h += '<span class="step' + (i < okCount ? " ok" : i < okCount + pendCount ? " wait" : "") + '">' + (i + 1) + '</span>';
+    }
+    h += '<span class="step flag' + (d.parcours ? " ok" : "") + '" aria-label="Drapeau">⚑</span></div>' +
+      '<p class="muted small">' + (d.parcours ? "Drapeau atteint aujourd'hui, bravo !" : "Valide " + PARCOURS_GOAL + " quêtes aujourd'hui pour atteindre le drapeau.") + '</p></section>';
+    h += '<h2>Quêtes du jour</h2><div class="stack">';
+    state.quests.filter(function (q) { return questFits(q, k); }).forEach(function (q) {
+      const status = d.q[q.id];
+      const cat = CATS[q.cat] || CATS.lecture;
+      let btn;
+      if (status === "ok") btn = '<span class="pill ok">Validée</span>';
+      else if (status === "pending") btn = '<span class="pill warn">Un parent doit valider</span>';
+      else btn = '<button class="btn sm ok" data-a="done" data-id="' + q.id + '">J\'ai fini !</button>';
+      h += '<article class="card quest' + (q.cat === "devoirs" ? " boss" : "") + '"><p><span class="cat" style="color:' + cat.color + '">' + cat.label + '</span><br>' +
+        '<strong style="font-size:1.1rem">' + esc(q.title) + '</strong><br><span class="muted">' + esc(q.desc) + '</span></p>' +
+        '<div class="side"><span class="reward num">+' + q.reward + ' min</span>' + btn + '</div></article>';
+    });
+    h += '</div>';
+    return h;
+  }
+
+  function viewQuiz() {
+    const z = ui.quiz, k = kidById(z.kidId);
+    if (z.finished) {
+      const pass = z.score >= z.need;
+      let h = '<section class="card stack" style="text-align:center;align-items:center">' +
+        '<h1>' + (pass ? "Défi réussi !" : "Presque !") + '</h1>' + starsHtml(z) +
+        '<p style="font-size:1.15rem"><strong class="num">' + fmtScore(z.score) + '</strong> étoiles sur ' + z.qs.length + '</p>';
+      if (pass) h += '<p class="feedback ok">' + (z.gained > 0 ? '+' + z.gained + ' min ' + (z.mode === "bonus" ? "ajoutées à ta session" : "dans ton coffre") : "Bravo ! Tu as atteint le maximum de minutes pour aujourd'hui, mais tu gagnes des points.") + '</p>';
+      else h += '<p class="feedback try">Il fallait ' + fmtScore(z.need) + ' étoiles. Tu pourras retenter un autre défi.</p>';
+      h += '<button class="btn block" data-a="' + (z.mode === "bonus" ? "openTimer" : "backKid") + '">Continuer</button></section>';
+      return h;
+    }
+    const q = z.qs[z.i];
+    let h = '<div class="bar"><button class="link" data-a="' + (z.mode === "bonus" ? "openTimer" : "backKid") + '">‹ Abandonner</button>' +
+      '<span class="pill">' + (z.mode === "bonus" ? "Défi bonus" : "Défi éclair") + ' · ' + esc(k ? k.name : "") + '</span></div>';
+    h += '<section class="card stack"><div class="bar">' + starsHtml(z) + '<span class="muted small num">Question ' + (z.i + 1) + ' / ' + z.qs.length + '</span></div>' +
+      '<p class="question">' + esc(q.q) + '</p>' +
+      (q.visual ? '<p class="visual" aria-hidden="true">' + q.visual.split(" + ").map(function (part) { return '<span>' + esc(part) + '</span>'; }).join('<span>+</span>') + '</p>' : '') +
+      (canSpeak() ? '<button class="btn sm ghost" style="align-self:flex-start" data-a="say">🔊 Écouter la question</button>' : '') +
+      '<div class="options">';
+    q.options.forEach(function (o) {
+      let cls = "opt";
+      if (z.wrong.indexOf(o) >= 0) cls += " wrong";
+      if (z.solved && o === q.answer) cls += " right";
+      const dis = z.solved || z.wrong.indexOf(o) >= 0;
+      h += '<button class="' + cls + '" data-a="answer" data-o="' + esc(o) + '"' + (dis ? " disabled" : "") + '>' + esc(o) + '</button>';
+    });
+    h += '</div>';
+    if (z.feedback) h += '<p class="feedback ' + z.feedback.kind + '">' + esc(z.feedback.text) + '</p>';
+    if (z.solved) h += '<button class="btn block" data-a="next">' + (z.i + 1 < z.qs.length ? "Question suivante" : "Voir mon résultat") + '</button>';
+    h += '<p class="muted small">Du premier coup : 1 étoile. Au deuxième essai : ½ étoile. Il faut ' + fmtScore(z.need) + ' étoiles.</p></section>';
+    return h;
+  }
+  function fmtScore(n) { return String(n).replace(".", ","); }
+  function starsHtml(z) {
+    let h = '<div class="dots" aria-hidden="true">';
+    z.qs.forEach(function (_, i) {
+      const r = z.results[i];
+      h += '<span class="' + (r === 1 ? "star" : r === .5 ? "half" : i === z.i && !z.finished ? "on" : "") + '"></span>';
+    });
+    return h + '</div>';
+  }
+
+  function activeSession() { return state.session && !state.session.finished ? state.session : null; }
+
+  function viewTimer() {
+    const s = state.session;
+    if (!s) { ui.view = ui.kidId ? "kid" : "home"; return ui.view === "kid" ? viewKid() : viewHome(); }
+    const k = kidById(s.kidId);
+    const now = Date.now();
+    const left = Math.max(0, s.end - now);
+    if (left === 0 && !s.finished) { s.finished = true; save(); chime(); }
+    if (s.finished) {
+      return '<section class="card timer"><h1>Temps écoulé !</h1>' + chestSvg(90) +
+        '<p style="font-size:1.15rem">Pose l\'écran, ' + esc(k ? k.name : "") + '. Bravo de t\'arrêter à l\'heure.</p>' +
+        '<p class="muted">Tu veux rejouer ? Accomplis une quête pour remplir ton coffre.</p>' +
+        '<button class="btn block" data-a="closeSession">Retour au coffre</button></section>';
+    }
+    const total = s.end - s.start;
+    const pct = Math.max(0, Math.min(1, left / total));
+    const C = 2 * Math.PI * 88;
+    const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
+    let h = '<div class="bar"><button class="link" data-a="home">‹ Accueil</button><span class="pill gold">Session de ' + esc(k ? k.name : "") + '</span></div>';
+    h += '<section class="card timer"><svg class="ring" viewBox="0 0 200 200" role="img" aria-label="Temps restant ' + mm + ' minutes ' + ss + ' secondes">' +
+      '<circle class="track" cx="100" cy="100" r="88" fill="none" stroke-width="16"/>' +
+      '<circle class="fill" cx="100" cy="100" r="88" fill="none" stroke-width="16" stroke-linecap="round" transform="rotate(-90 100 100)" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/>' +
+      '<text x="100" y="112" text-anchor="middle" font-size="40" class="num">' + mm + ':' + String(ss).padStart(2, "0") + '</text></svg>' +
+      '<p>Amuse-toi bien ! Quand le temps est écoulé, cette page sonne.</p>';
+    const half = now - s.start >= total / 2;
+    const d = k ? today(k) : null;
+    if (half && s.bonus === "none" && d && d.bonus < 1) {
+      h += '<div class="notice stack" style="width:100%"><strong>Défi bonus : 3 questions pour gagner +' + state.settings.bonusMin + ' min.</strong>' +
+        '<div class="row"><button class="btn sm" data-a="bonus">Je relève le défi</button><button class="btn sm ghost" data-a="noBonus">Non merci</button></div>' +
+        '<span class="small">C\'est facultatif : si tu refuses, ta session continue normalement.</span></div>';
+    }
+    const refund = Math.floor(left / 60000);
+    if (ui.confirm && ui.confirm.type === "stop") {
+      h += '<div class="row"><button class="btn ok" data-a="stop">Oui, j\'arrête (+' + refund + ' min au coffre)</button><button class="btn ghost" data-a="cancel">Je continue</button></div>';
+    } else {
+      h += '<button class="btn ghost" data-a="askStop">J\'arrête maintenant</button>';
+    }
+    h += '</section>';
+    return h;
+  }
+
+  function viewPin() {
+    const titles = {
+      create: "Choisis un code parent à 4 chiffres",
+      confirm: "Tape le code une deuxième fois",
+      enter: "Code parent"
+    };
+    let h = '<div class="bar"><button class="link" data-a="' + (ui.kidId ? "backKid" : "home") + '">‹ Retour</button></div>' +
+      '<section class="card stack" style="align-items:center;text-align:center"><h2>' + titles[ui.pinMode] + '</h2>';
+    if (ui.pinMode === "create") h += '<p class="muted">Garde-le secret : il sert à valider les quêtes et à régler l\'appli.</p>';
+    h += '<div class="pin-dots' + (ui.pinError ? " shake" : "") + '">';
+    for (let i = 0; i < 4; i++) h += '<span class="' + (i < ui.pin.length ? "on" : "") + '"></span>';
+    h += '</div>';
+    if (ui.pinError) h += '<p class="feedback try">' + (ui.pinMode === "create" ? "Les deux codes ne sont pas identiques. Recommence." : "Code incorrect.") + '</p>';
+    h += '<div class="keypad">';
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(function (n) { h += '<button data-a="key" data-k="' + n + '">' + n + '</button>'; });
+    h += '<span></span><button data-a="key" data-k="0">0</button><button data-a="key" data-k="del" aria-label="Effacer">⌫</button></div></section>';
+    ui.pinError = false;
+    return h;
+  }
+
+  function viewParent() {
+    const tabs = [["valider", "À valider"], ["enfants", "Enfants"], ["quetes", "Quêtes"], ["reglages", "Réglages"]];
+    let pendingCount = 0;
+    state.kids.forEach(function (k) { const d = today(k); Object.keys(d.q).forEach(function (q) { if (d.q[q] === "pending") pendingCount++; }); });
+    let h = '<div class="bar"><button class="link" data-a="lock">‹ Quitter l\'espace parent</button></div><h1>Espace parent</h1>' +
+      '<div class="tabs" role="tablist">' + tabs.map(function (t) {
+        return '<button class="tab" role="tab" aria-selected="' + (ui.tab === t[0]) + '" data-a="tab" data-t="' + t[0] + '">' + t[1] + (t[0] === "valider" && pendingCount ? " (" + pendingCount + ")" : "") + '</button>';
+      }).join("") + '</div>';
+    if (ui.flash) { h += '<p class="feedback ok">' + esc(ui.flash) + '</p>'; ui.flash = null; }
+    if (ui.tab === "valider") h += parentValidate();
+    if (ui.tab === "enfants") h += parentKids();
+    if (ui.tab === "quetes") h += parentQuests();
+    if (ui.tab === "reglages") h += parentSettings();
+    return h;
+  }
+
+  function parentValidate() {
+    let h = '<div class="stack">', any = false;
+    state.kids.forEach(function (k) {
+      const d = today(k);
+      Object.keys(d.q).forEach(function (qid) {
+        if (d.q[qid] !== "pending") return;
+        const q = state.quests.find(function (x) { return x.id === qid; });
+        if (!q) return;
+        any = true;
+        h += '<article class="card pending"><span style="font-size:2rem">' + esc(k.avatar) + '</span>' +
+          '<p><strong>' + esc(k.name) + '</strong> dit avoir fini :<br>' + esc(q.title) + ' <span class="muted num">(+' + q.reward + ' min)</span></p>' +
+          '<div class="row"><button class="btn sm ok" data-a="approve" data-k="' + k.id + '" data-q="' + qid + '">Valider</button>' +
+          '<button class="btn sm ghost" data-a="reject" data-k="' + k.id + '" data-q="' + qid + '">Pas encore</button></div></article>';
+      });
+    });
+    if (!any) h += '<p class="card muted">Rien à valider pour le moment. Quand un enfant termine une quête, elle apparaît ici.</p>';
+    h += '<p class="muted small">« Pas encore » ne retire rien : l\'enfant peut terminer la quête et la redemander.</p></div>';
+    return h;
+  }
+
+  function parentKids() {
+    let h = '<div class="stack">';
+    state.kids.forEach(function (k) {
+      const d = today(k);
+      const confirming = ui.confirm && ui.confirm.type === "delKid" && ui.confirm.id === k.id;
+      h += '<article class="card stack"><div class="row"><button class="avatar-btn" data-a="avatar" data-id="' + k.id + '" aria-label="Changer l\'avatar">' + esc(k.avatar) + '</button>' +
+        '<div class="grid2" style="flex:1"><label class="field">Prénom<input id="name-' + k.id + '" data-f="kidName" data-id="' + k.id + '" value="' + esc(k.name) + '" maxlength="20"></label>' +
+        '<label class="field">Âge<input id="age-' + k.id + '" type="number" min="4" max="17" data-f="kidAge" data-id="' + k.id + '" value="' + k.age + '"></label>' +
+        '<label class="field">Max gagné / jour (min)<input id="cap-' + k.id + '" type="number" min="10" max="300" data-f="kidCap" data-id="' + k.id + '" value="' + capFor(k) + '"></label></div></div>' +
+        '<div class="bar"><span><strong class="num">' + k.minutes + ' min</strong> au coffre · gagnées aujourd\'hui : <span class="num">' + d.earned + '</span></span>' +
+        '<div class="row"><button class="btn sm ghost" data-a="adj" data-id="' + k.id + '" data-m="-10">−10 min</button><button class="btn sm ghost" data-a="adj" data-id="' + k.id + '" data-m="10">+10 min</button></div></div>' +
+        (confirming
+          ? '<div class="row"><button class="btn sm danger" data-a="delKid" data-id="' + k.id + '">Supprimer ' + esc(k.name) + ' et sa progression</button><button class="btn sm ghost" data-a="cancel">Annuler</button></div>'
+          : '<button class="link" style="align-self:flex-start;color:var(--bad)" data-a="askDelKid" data-id="' + k.id + '">Supprimer ce profil</button>') +
+        '</article>';
+    });
+    h += '<button class="btn ghost" data-a="addKid">+ Ajouter un enfant</button></div>';
+    return h;
+  }
+
+  function parentQuests() {
+    let h = '<div class="stack">';
+    state.quests.forEach(function (q) {
+      h += '<article class="card stack"><div class="grid2">' +
+        '<label class="field">Quête<input id="qt-' + q.id + '" data-f="qTitle" data-id="' + q.id + '" value="' + esc(q.title) + '" maxlength="50"></label>' +
+        '<label class="field">Catégorie<select id="qc-' + q.id + '" data-f="qCat" data-id="' + q.id + '">' +
+        Object.keys(CATS).map(function (c) { return '<option value="' + c + '"' + (q.cat === c ? " selected" : "") + '>' + CATS[c].label + '</option>'; }).join("") +
+        '</select></label>' +
+        '<label class="field">Minutes gagnées<input id="qr-' + q.id + '" type="number" min="1" max="120" data-f="qReward" data-id="' + q.id + '" value="' + q.reward + '"></label>' +
+        '<label class="field">À partir de (âge)<input id="qa-' + q.id + '" type="number" min="0" max="17" data-f="qAge" data-id="' + q.id + '" value="' + (q.minAge || 0) + '"></label>' +
+        '<label class="field">Jusqu\'à (âge, 0 = sans limite)<input id="qm-' + q.id + '" type="number" min="0" max="17" data-f="qMaxAge" data-id="' + q.id + '" value="' + (q.maxAge || 0) + '"></label></div>' +
+        '<label class="field">Description<input id="qd-' + q.id + '" data-f="qDesc" data-id="' + q.id + '" value="' + esc(q.desc) + '" maxlength="140"></label>' +
+        '<button class="link" style="align-self:flex-start;color:var(--bad)" data-a="delQuest" data-id="' + q.id + '">Retirer cette quête</button></article>';
+    });
+    h += '<button class="btn ghost" data-a="addQuest">+ Ajouter une quête</button></div>';
+    return h;
+  }
+
+  function parentSettings() {
+    const st = state.settings;
+    const wiping = ui.confirm && ui.confirm.type === "wipe";
+    return '<div class="stack"><section class="card stack"><h3>Règles du jeu</h3><div class="grid2">' +
+      '<label class="field">Plafond par jour par défaut<input id="s-cap" type="number" min="10" max="300" data-f="set" data-k="dailyCap" value="' + st.dailyCap + '"></label>' +
+      '<label class="field">Minutes par défi éclair réussi<input id="s-qr" type="number" min="1" max="30" data-f="set" data-k="quizReward" value="' + st.quizReward + '"></label>' +
+      '<label class="field">Défis éclair par jour<input id="s-qp" type="number" min="0" max="10" data-f="set" data-k="quizPerDay" value="' + st.quizPerDay + '"></label>' +
+      '<label class="field">Minutes du défi bonus<input id="s-bm" type="number" min="1" max="20" data-f="set" data-k="bonusMin" value="' + st.bonusMin + '"></label>' +
+      '</div><p class="muted small">Le plafond quotidien évite que les défis deviennent une source de temps d\'écran sans fin. Tu peux toujours ajouter des minutes à la main dans l\'onglet Enfants.</p></section>' +
+      '<section class="card stack"><h3>Important</h3><p>Cette appli compte le temps, mais ne bloque pas les autres applis. Pour un vrai blocage, règle aussi le contrôle parental de l\'appareil (Temps d\'écran sur iPhone et iPad, Family Link sur Android).</p>' +
+      '<p class="muted small">Les données restent sur cet appareil, dans ce navigateur.</p></section>' +
+      '<section class="card stack"><h3>Sécurité</h3><div class="row"><button class="btn sm ghost" data-a="changePin">Changer le code parent</button>' +
+      (wiping
+        ? '<button class="btn sm danger" data-a="wipe">Tout effacer définitivement</button><button class="btn sm ghost" data-a="cancel">Annuler</button>'
+        : '<button class="btn sm ghost" data-a="askWipe">Effacer toutes les données</button>') +
+      '</div></section></div>';
+  }
+
+  /* ---------- Rendu ---------- */
+  const app = document.getElementById("app");
+  function render() {
+    const views = { home: viewHome, kid: viewKid, quiz: viewQuiz, timer: viewTimer, pin: viewPin, parent: viewParent };
+    app.innerHTML = (views[ui.view] || viewHome)();
+    clearInterval(tickTimer);
+    if (ui.view === "timer" && state.session && !state.session.finished) {
+      tickTimer = setInterval(render, 1000);
+    }
+  }
+  function go(view) { ui.view = view; ui.confirm = null; render(); window.scrollTo(0, 0); }
+
+  function startQuiz(mode) {
+    const k = kidById(ui.kidId || (state.session && state.session.kidId));
+    if (!k) return;
+    const count = mode === "bonus" ? 3 : 5;
+    ui.quiz = { mode: mode, kidId: k.id, qs: makeQuiz(k.age, count), i: 0, wrong: [], solved: false, results: [], score: 0, need: mode === "bonus" ? 2 : 3.5, feedback: null, finished: false, gained: 0 };
+    go("quiz");
+    if (k.age <= 7) speakQuestion();
+  }
+  function finishQuiz() {
+    const z = ui.quiz, k = kidById(z.kidId);
+    z.finished = true;
+    if (!k) return;
+    const d = today(k);
+    if (z.mode === "eclair") d.quizzes += 1;
+    if (z.mode === "bonus") { d.bonus += 1; if (state.session) state.session.bonus = "done"; }
+    if (z.score >= z.need) {
+      if (z.mode === "bonus") {
+        const room = Math.max(0, capFor(k) - d.earned);
+        const add = Math.min(state.settings.bonusMin, room);
+        d.earned += add; k.xp += 5; touchStreak(k);
+        if (state.session && state.session.kidId === k.id && !state.session.finished) state.session.end += add * 60000;
+        z.gained = add;
+      } else {
+        z.gained = award(k, state.settings.quizReward, 10);
+      }
+      celebrate();
+    }
+    save();
+  }
+
+  /* ---------- Actions ---------- */
+  const A = {
+    home: function () { ui.kidId = null; go("home"); },
+    kid: function (b) { ui.kidId = b.dataset.id; go("kid"); },
+    backKid: function () { go(ui.kidId ? "kid" : "home"); },
+    parent: function () {
+      ui.pin = ""; ui.pinFirst = "";
+      ui.pinMode = state.pin ? "enter" : "create";
+      go("pin");
+    },
+    lock: function () { go(ui.kidId ? "kid" : "home"); },
+    key: function (b) {
+      const k = b.dataset.k;
+      if (k === "del") { ui.pin = ui.pin.slice(0, -1); render(); return; }
+      if (ui.pin.length >= 4) return;
+      ui.pin += k;
+      if (ui.pin.length < 4) { render(); return; }
+      if (ui.pinMode === "enter") {
+        if (ui.pin === state.pin) { ui.pin = ""; ui.tab = "valider"; go("parent"); }
+        else { ui.pin = ""; ui.pinError = true; render(); }
+      } else if (ui.pinMode === "create") {
+        ui.pinFirst = ui.pin; ui.pin = ""; ui.pinMode = "confirm"; render();
+      } else {
+        if (ui.pin === ui.pinFirst) { state.pin = ui.pin; save(); ui.pin = ""; ui.flash = "Code parent enregistré."; ui.tab = "valider"; go("parent"); }
+        else { ui.pin = ""; ui.pinFirst = ""; ui.pinMode = "create"; ui.pinError = true; render(); }
+      }
+    },
+    done: function (b) {
+      const k = kidById(ui.kidId); if (!k) return;
+      today(k).q[b.dataset.id] = "pending"; save();
+      ui.flash = "Super ! Demande à un parent de valider ta quête.";
+      render();
+    },
+    quiz: function () { startQuiz("eclair"); },
+    say: function () { speakQuestion(); },
+    bonus: function () { startQuiz("bonus"); },
+    noBonus: function () { if (state.session) { state.session.bonus = "declined"; save(); } render(); },
+    answer: function (b) {
+      const z = ui.quiz, q = z.qs[z.i], o = b.dataset.o;
+      if (z.solved) return;
+      if (o === q.answer) {
+        const pts = z.wrong.length ? .5 : 1;
+        z.results[z.i] = pts; z.score += pts; z.solved = true;
+        z.feedback = { kind: "ok", text: pts === 1 ? "Bravo, du premier coup !" : "Bien joué, tu as trouvé !" };
+      } else {
+        z.wrong.push(o);
+        if (z.wrong.length >= 2 || z.wrong.length >= q.options.length - 1) {
+          z.results[z.i] = 0; z.solved = true;
+          z.feedback = { kind: "try", text: "La bonne réponse était : " + q.answer + ". Tu la sauras la prochaine fois." };
+        } else {
+          z.feedback = { kind: "try", text: "Pas tout à fait. " + q.hint + " Essaie encore." };
+        }
+      }
+      render();
+    },
+    next: function () {
+      const z = ui.quiz;
+      if (z.i + 1 < z.qs.length) { z.i++; z.wrong = []; z.solved = false; z.feedback = null; render(); if (youngQuiz()) speakQuestion(); }
+      else { finishQuiz(); render(); }
+    },
+    spendMenu: function () { unlockAudio(); ui.confirm = { type: "spend" }; render(); },
+    cancel: function () { ui.confirm = null; render(); },
+    spend: function (b) {
+      unlockAudio();
+      const k = kidById(ui.kidId), m = parseInt(b.dataset.m, 10);
+      if (!k || m > k.minutes || activeSession()) return;
+      k.minutes -= m;
+      const now = Date.now();
+      state.session = { kidId: k.id, start: now, end: now + m * 60000, bonus: "none", finished: false };
+      save(); go("timer");
+    },
+    openTimer: function () { unlockAudio(); if (state.session) ui.kidId = state.session.kidId; go("timer"); },
+    askStop: function () { ui.confirm = { type: "stop" }; render(); },
+    stop: function () {
+      const s = state.session; if (!s) return;
+      const k = kidById(s.kidId);
+      const refund = Math.floor(Math.max(0, s.end - Date.now()) / 60000);
+      if (k) { k.minutes += refund; k.xp += 5; }
+      state.session = null; save();
+      ui.flash = refund ? "Bravo ! " + refund + " min sont retournées dans ton coffre." : "Bravo de t'être arrêté !";
+      go("kid");
+    },
+    closeSession: function () { state.session = null; save(); go("kid"); },
+    tab: function (b) { ui.tab = b.dataset.t; ui.confirm = null; render(); },
+    approve: function (b) {
+      const k = kidById(b.dataset.k), q = state.quests.find(function (x) { return x.id === b.dataset.q; });
+      if (!k || !q) return;
+      const d = today(k);
+      d.q[q.id] = "ok";
+      const add = award(k, q.reward, q.reward);
+      ui.flash = add === q.reward ? k.name + " gagne " + add + " min." : k.name + " gagne " + add + " min (plafond du jour atteint).";
+      const okCount = Object.keys(d.q).filter(function (id) { return d.q[id] === "ok"; }).length;
+      if (okCount >= PARCOURS_GOAL && !d.parcours) {
+        d.parcours = true;
+        const extra = award(k, PARCOURS_BONUS, 20);
+        ui.flash += " Drapeau du parcours atteint : +" + extra + " min bonus !";
+      }
+      save();
+      celebrate(); render();
+    },
+    reject: function (b) {
+      const k = kidById(b.dataset.k); if (!k) return;
+      delete today(k).q[b.dataset.q]; save(); render();
+    },
+    avatar: function (b) {
+      const k = kidById(b.dataset.id); if (!k) return;
+      k.avatar = AVATARS[(AVATARS.indexOf(k.avatar) + 1) % AVATARS.length];
+      state.example = false; save(); render();
+    },
+    adj: function (b) {
+      const k = kidById(b.dataset.id); if (!k) return;
+      k.minutes = Math.max(0, k.minutes + parseInt(b.dataset.m, 10)); save(); render();
+    },
+    askDelKid: function (b) { ui.confirm = { type: "delKid", id: b.dataset.id }; render(); },
+    delKid: function (b) {
+      state.kids = state.kids.filter(function (k) { return k.id !== b.dataset.id; });
+      if (state.session && state.session.kidId === b.dataset.id) state.session = null;
+      state.example = false; ui.confirm = null; save(); render();
+    },
+    addKid: function () {
+      state.kids.push({ id: uid(), name: "Nouveau joueur", age: 9, avatar: AVATARS[state.kids.length % AVATARS.length], minutes: 0, xp: 0, streak: 0, lastActive: null, days: {} });
+      state.example = false; save(); render();
+    },
+    addQuest: function () {
+      state.quests.push({ id: uid(), cat: "lecture", title: "Nouvelle quête", desc: "Décris ce qu'il faut faire.", reward: 15 });
+      save(); render();
+    },
+    delQuest: function (b) { state.quests = state.quests.filter(function (q) { return q.id !== b.dataset.id; }); save(); render(); },
+    changePin: function () { ui.pin = ""; ui.pinFirst = ""; ui.pinMode = "create"; go("pin"); },
+    askWipe: function () { ui.confirm = { type: "wipe" }; render(); },
+    wipe: function () {
+      state = defaultState(); save();
+      ui.kidId = null; ui.confirm = null; go("home");
+    }
+  };
+
+  const FIELDS = {
+    kidName: function (el) { const k = kidById(el.dataset.id); if (k) { k.name = el.value.trim() || k.name; state.example = false; } },
+    kidCap: function (el) { const k = kidById(el.dataset.id); if (k) k.cap = clampInt(el.value, 10, 300, capFor(k)); },
+    kidAge: function (el) { const k = kidById(el.dataset.id); if (k) { k.age = clampInt(el.value, 4, 17, k.age); state.example = false; } },
+    qTitle: function (el) { const q = state.quests.find(function (x) { return x.id === el.dataset.id; }); if (q) q.title = el.value.trim() || q.title; },
+    qDesc: function (el) { const q = state.quests.find(function (x) { return x.id === el.dataset.id; }); if (q) q.desc = el.value.trim(); },
+    qCat: function (el) { const q = state.quests.find(function (x) { return x.id === el.dataset.id; }); if (q && CATS[el.value]) q.cat = el.value; },
+    qMaxAge: function (el) { const q = state.quests.find(function (x) { return x.id === el.dataset.id; }); if (q) q.maxAge = clampInt(el.value, 0, 17, q.maxAge || 0); },
+    qAge: function (el) { const q = state.quests.find(function (x) { return x.id === el.dataset.id; }); if (q) q.minAge = clampInt(el.value, 0, 17, q.minAge || 0); },
+    qReward: function (el) { const q = state.quests.find(function (x) { return x.id === el.dataset.id; }); if (q) q.reward = clampInt(el.value, 1, 120, q.reward); },
+    set: function (el) {
+      const lim = { dailyCap: [10, 300], quizReward: [1, 30], quizPerDay: [0, 10], bonusMin: [1, 20] }[el.dataset.k];
+      if (lim) state.settings[el.dataset.k] = clampInt(el.value, lim[0], lim[1], state.settings[el.dataset.k]);
+    }
+  };
+
+  document.addEventListener("click", function (e) {
+    const b = e.target.closest("[data-a]");
+    if (!b || b.disabled) return;
+    const fn = A[b.dataset.a];
+    if (fn) fn(b);
+  });
+  document.addEventListener("change", function (e) {
+    const el = e.target.closest("[data-f]");
+    if (!el) return;
+    const fn = FIELDS[el.dataset.f];
+    if (fn) { fn(el); save(); render(); }
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && ui.view === "timer") render(); });
+
+  if (activeSession()) { ui.kidId = state.session.kidId; ui.view = "timer"; }
+  render();
+})();
+</script>
