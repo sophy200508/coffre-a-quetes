@@ -199,7 +199,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .tab { border: 0; border-radius: 999px; padding: 8px 14px; font-weight: 800; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); }
 .tab[aria-selected="true"] { background: var(--ink); color: var(--bg); box-shadow: none; }
 .field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .9rem; min-width: 0; }
-.field input, .field select {
+.field input, .field select, .field textarea {
   font: inherit; font-weight: 600; color: var(--ink); background: var(--surface-2);
   border: 2px solid var(--line); border-radius: 12px; padding: 9px 11px; width: 100%; min-width: 0;
 }
@@ -245,6 +245,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
   ];
   const PARCOURS_GOAL = 3;   /* quêtes validées dans la journée pour atteindre le drapeau */
   const PARCOURS_BONUS = 10; /* minutes offertes au drapeau */
+  const TRIAL_DAYS = 14;     /* durée de l'essai */
   const STUDIO_QUESTS = [
     { cat: "construire", minAge: 10, title: "Créer dans Roblox Studio", desc: "30 minutes à construire ou modifier ton propre jeu (un obby, une maison, un parcours). Montre-le à un parent.", reward: 25 },
     { cat: "imaginer", minAge: 10, title: "Apprendre à coder un objet", desc: "Suis un tutoriel pour qu'un objet bouge, change de couleur ou donne des points. Explique à un parent comment ton code marche.", reward: 25 }
@@ -285,9 +286,12 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
         { id: uid(), cat: "bouger", minAge: 8, title: "Jouer dehors ou faire du sport", desc: "30 minutes à bouger.", reward: 15 },
         { id: uid(), cat: "bouger", title: "Coup de main à la maison", desc: "Mettre la table, ranger, aider à cuisiner.", reward: 10 }
       ].concat(YOUNG_QUESTS, STUDIO_QUESTS).map(function (q) { return Object.assign({ id: uid() }, q); }),
-      session: null
+      session: null,
+      trial: defaultTrial()
     };
   }
+  /* Essai de 2 semaines : base = min d'écran par jour avant l'essai, log = relevés du soir par date puis par enfant. */
+  function defaultTrial() { return { start: null, voice: null, base: {}, log: {} }; }
 
   function load() {
     try {
@@ -298,6 +302,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       s.settings = Object.assign(d.settings, s.settings || {});
       s.kids = Array.isArray(s.kids) ? s.kids : d.kids;
       s.quests = Array.isArray(s.quests) ? s.quests : d.quests;
+      s.trial = Object.assign(d.trial, s.trial || {});
       if (!s.version || s.version < 2) {
         STUDIO_QUESTS.forEach(function (q) { s.quests.push(Object.assign({ id: uid() }, q)); });
         s.version = 2;
@@ -333,7 +338,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
 
   let state = load();
   save(); /* enregistre tout de suite la version à jour, pour que chaque remise à zéro ne s'applique qu'une fois */
-  const ui = { view: "home", kidId: null, quiz: null, pin: "", pinMode: "enter", pinFirst: "", pinError: false, tab: "valider", confirm: null, flash: null };
+  const ui = { view: "home", kidId: null, quiz: null, pin: "", pinMode: "enter", pinFirst: "", pinError: false, tab: "valider", confirm: null, flash: null, logDay: 0, voiceTest: false, report: null };
   let audioCtx = null;
   let tickTimer = null;
 
@@ -423,7 +428,37 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       { q: "Combien de roues a une voiture ?", o: ["4", "2", "3"] },
       { q: "Quelle forme a une roue ?", o: ["un rond ⚪", "un carré 🟥", "un triangle 🔺"] },
       { q: "Quel mot commence comme « dino » ?", o: ["dodo", "moto", "rat"] },
-      { q: "Quel mot finit comme « robot » ?", o: ["vélo", "table", "lune"] }
+      { q: "Quel mot finit comme « robot » ?", o: ["vélo", "table", "lune"] },
+      { q: "Quel animal fait « miaou » ?", o: ["le chat 🐈", "la vache 🐄", "le canard 🦆"] },
+      { q: "Quel animal donne du lait ?", o: ["la vache 🐄", "la poule 🐔", "le serpent 🐍"] },
+      { q: "Quel animal pond des œufs ?", o: ["la poule 🐔", "le chien 🐕", "le cheval 🐎"] },
+      { q: "Quel animal porte sa maison sur son dos ?", o: ["l'escargot 🐌", "le lapin 🐇", "l'oiseau 🐦"] },
+      { q: "Que fabriquent les abeilles ?", o: ["du miel 🍯", "du fromage 🧀", "du pain 🍞"] },
+      { q: "La chenille se transforme en…", o: ["papillon 🦋", "souris 🐭", "grenouille 🐸"] },
+      { q: "Où dort l'ours tout l'hiver ?", o: ["dans une tanière", "dans un nid", "dans l'eau"] },
+      { q: "Avec quoi l'éléphant prend-il son eau ?", o: ["sa trompe", "sa queue", "ses oreilles"] },
+      { q: "Quel animal a de très longues oreilles ?", o: ["le lapin 🐇", "le poisson 🐟", "le canard 🦆"] },
+      { q: "Combien de pattes a un chat ?", o: ["4", "2", "6"] },
+      { q: "De quelle couleur est l'herbe ?", o: ["verte", "bleue", "rose"] },
+      { q: "Si on mélange du jaune et du bleu, on obtient…", o: ["du vert", "du rouge", "du noir"] },
+      { q: "Combien de côtés a un triangle ?", o: ["3", "4", "5"] },
+      { q: "Combien de doigts as-tu sur une main ?", o: ["5", "4", "10"] },
+      { q: "Quel nombre vient juste après 9 ?", o: ["10", "8", "11"] },
+      { q: "Quel nombre vient juste avant 6 ?", o: ["5", "7", "4"] },
+      { q: "Quel est le plus grand nombre ?", o: ["12", "8", "10"] },
+      { q: "Avec quoi entend-on ?", o: ["les oreilles 👂", "le nez 👃", "la main ✋"] },
+      { q: "Avec quoi sent-on une odeur ?", o: ["le nez 👃", "les oreilles 👂", "les pieds 🦶"] },
+      { q: "Quand voit-on le mieux les étoiles ?", o: ["la nuit 🌙", "à midi ☀️", "quand il pleut 🌧️"] },
+      { q: "Que fait la glace quand il fait chaud ?", o: ["elle fond", "elle grandit", "elle s'envole"] },
+      { q: "Quel jour vient après lundi ?", o: ["mardi", "dimanche", "jeudi"] },
+      { q: "Avant de traverser la rue, on…", o: ["regarde des deux côtés", "court très vite", "ferme les yeux"] },
+      { q: "Pour les piétons, quelle couleur veut dire « arrête-toi » ?", o: ["rouge 🔴", "vert 🟢", "bleu 🔵"] },
+      { q: "Avant de manger, on se lave…", o: ["les mains", "les chaussures", "les cheveux"] },
+      { q: "Quel mot commence comme « robot » ?", o: ["roue", "lapin", "midi"] },
+      { q: "Quel mot rime avec « maison » ?", o: ["poisson", "voiture", "chapeau"] },
+      { q: "Par quelle lettre commence « papa » ?", o: ["P", "M", "T"] },
+      { q: "Par quelle lettre commence « lune » ?", o: ["L", "N", "U"] },
+      { q: "Quel est le contraire de « chaud » ?", o: ["froid", "doux", "rond"] }
     ],
     petit: [
       { q: "Quel mot est bien écrit ?", o: ["maison", "maizon", "méson"] },
@@ -471,7 +506,41 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       { q: "Un jeu vidéo, c'est surtout fait par…", o: ["des programmeurs, des graphistes et des game designers", "des robots seuls", "des joueurs qui gagnent"] },
       { q: "Quel est le synonyme de « construire » ?", o: ["bâtir", "détruire", "jouer"] },
       { q: "« Ils (créer) un jeu » au passé composé :", o: ["ils ont créé", "ils ont créer", "ils sont créé"] },
-      { q: "Combien de secondes y a-t-il dans 3 minutes ?", o: ["180", "300", "120"] }
+      { q: "Combien de secondes y a-t-il dans 3 minutes ?", o: ["180", "300", "120"] },
+      { q: "Regarde ___ oiseaux, là-bas !", o: ["ces", "ses", "c'est"], hint: "Astuce : on les montre du doigt, on écrit donc « ces »." },
+      { q: "___ une belle journée.", o: ["C'est", "S'est", "Ses"], hint: "Astuce : remplace par « cela est »." },
+      { q: "Tu veux du jus ___ de l'eau ?", o: ["ou", "où"], hint: "Astuce : remplace par « ou bien »." },
+      { q: "Je sais ___ tu habites.", o: ["où", "ou"], hint: "Astuce : on parle d'un lieu, il faut l'accent." },
+      { q: "Ils rangent ___ affaires.", o: ["leurs", "leur", "leures"], hint: "Il y a plusieurs affaires." },
+      { q: "« Vous (faire) » au présent :", o: ["vous faites", "vous faisez", "vous faite"] },
+      { q: "« Tu (prendre) » au futur :", o: ["tu prendras", "tu prendra", "tu prendrais"] },
+      { q: "« Je (être) » à l'imparfait :", o: ["j'étais", "je suis", "je serai"] },
+      { q: "Le pluriel de « un journal », c'est…", o: ["des journaux", "des journals", "des journeaux"] },
+      { q: "Dans « Le chien mange sa pâtée », quel est le sujet ?", o: ["le chien", "mange", "sa pâtée"], hint: "Demande-toi : qui est-ce qui mange ?" },
+      { q: "Quel est le contraire de « courageux » ?", o: ["peureux", "fort", "rapide"] },
+      { q: "Combien font 0,5 + 0,25 ?", o: ["0,75", "0,30", "0,525"], hint: "0,5, c'est comme 0,50." },
+      { q: "Quel nombre est le plus grand ?", o: ["3,5", "3,45", "3,09"], hint: "Écris-les tous avec deux chiffres après la virgule." },
+      { q: "Combien font 15 × 100 ?", o: ["1 500", "150", "15 000"] },
+      { q: "Combien font 50 % de 60 ?", o: ["30", "50", "10"], hint: "50 %, c'est la moitié." },
+      { q: "Quelle fraction est égale à 1/2 ?", o: ["3/6", "2/3", "1/4"] },
+      { q: "Un film commence à 14 h 40 et dure 1 h 30. Il finit à…", o: ["16 h 10", "15 h 70", "16 h 40"], hint: "Ajoute d'abord 1 heure, puis 30 minutes." },
+      { q: "Combien de grammes y a-t-il dans 2,5 kg ?", o: ["2 500 g", "250 g", "25 g"] },
+      { q: "Un angle droit mesure…", o: ["90°", "45°", "180°"] },
+      { q: "Un rectangle fait 6 cm sur 4 cm. Quelle est son aire ?", o: ["24 cm²", "20 cm²", "10 cm²"], hint: "Aire = longueur × largeur." },
+      { q: "Quelle est la plus grande planète du système solaire ?", o: ["Jupiter", "la Terre", "Mars"] },
+      { q: "Combien de temps met la Terre pour faire le tour du Soleil ?", o: ["environ un an", "un jour", "un mois"] },
+      { q: "La Lune est…", o: ["un satellite de la Terre", "une étoile", "une planète"] },
+      { q: "Quel fleuve traverse Paris ?", o: ["la Seine", "le Rhône", "la Loire"] },
+      { q: "Quelle est la plus haute montagne des Alpes ?", o: ["le mont Blanc", "l'Everest", "le Vésuve"] },
+      { q: "Quelle est la capitale de l'Espagne ?", o: ["Madrid", "Barcelone", "Lisbonne"] },
+      { q: "Sur quel continent se trouve l'Égypte ?", o: ["l'Afrique", "l'Europe", "l'Amérique"] },
+      { q: "En quelle année a commencé la Révolution française ?", o: ["1789", "1492", "1914"] },
+      { q: "Qui était surnommé le Roi-Soleil ?", o: ["Louis XIV", "Napoléon", "Charlemagne"] },
+      { q: "Quand l'eau liquide devient de la vapeur, c'est…", o: ["l'évaporation", "la solidification", "la fusion"] },
+      { q: "Combien de dents a en général un adulte, dents de sagesse comprises ?", o: ["32", "20", "50"] },
+      { q: "Un animal qui a une colonne vertébrale est…", o: ["un vertébré", "un insecte", "un végétal"] },
+      { q: "En anglais, « Thursday », c'est…", o: ["jeudi", "mardi", "samedi"] },
+      { q: "En anglais, « I have a brother » veut dire…", o: ["j'ai un frère", "j'ai un livre", "je suis un frère"] }
     ]
   };
   /* Questions dans l'univers Roblox (10 ans et plus). Le premier élément de "o" est la bonne réponse. */
@@ -495,7 +564,23 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
     { q: "Un inconnu te promet des Robux gratuits contre ton mot de passe. Que fais-tu ?", o: ["je refuse et je préviens un parent", "je donne mon mot de passe", "je donne celui d'un ami"], hint: "Personne n'a besoin de ton mot de passe, jamais." },
     { q: "Un joueur est méchant avec toi dans le chat. Que fais-tu ?", o: ["je le bloque, je le signale et j'en parle à un parent", "je lui réponds méchamment", "je lui donne mon adresse"] },
     { q: "Quelle phrase est bien écrite ?", o: ["Ils ont joué à Roblox.", "Ils ont jouer à Roblox.", "Ils ont jouaient à Roblox."], hint: "Remplace par « mordu » : ils ont mordu. On écrit donc « joué »." },
-    { q: "Quelle phrase est bien écrite ?", o: ["J'ai construit des maisons.", "J'ai construit des maison.", "J'ai construis des maisons."] }
+    { q: "Quelle phrase est bien écrite ?", o: ["J'ai construit des maisons.", "J'ai construit des maison.", "J'ai construis des maisons."] },
+      { q: "Pour tester ton jeu dans Roblox Studio, tu cliques sur…", o: ["Play", "Delete", "Save"] },
+      { q: "Dans un script, « true » et « false » veulent dire…", o: ["vrai et faux", "début et fin", "haut et bas"] },
+      { q: "Dans un script Luau, une ligne qui commence par -- est…", o: ["un commentaire, l'ordinateur l'ignore", "une erreur", "un calcul"] },
+      { q: "score = 10, puis score = score + 5. Combien vaut score ?", o: ["15", "10", "5"] },
+      { q: "vies = 3. Tu touches la lave : vies = vies − 1. Combien vaut vies ?", o: ["2", "3", "4"] },
+      { q: "Une fonction dans un programme sert à…", o: ["regrouper des instructions pour les réutiliser", "changer la couleur de l'écran", "accélérer Internet"] },
+      { q: "Le code dit : si vies = 0, afficher « Perdu ». Quand « Perdu » s'affiche-t-il ?", o: ["quand il ne reste aucune vie", "au début du jeu", "à chaque saut"] },
+      { q: "Pour qu'une Part ne tombe pas, on active la propriété…", o: ["Anchored", "Color", "Name"], hint: "En anglais, « anchor » veut dire « ancre »." },
+      { q: "Une Part avec Transparency = 1 est…", o: ["invisible", "rouge", "deux fois plus grande"], hint: "0 = on la voit, 1 = complètement transparente." },
+      { q: "Si CanCollide est désactivé sur un mur, le joueur…", o: ["passe à travers", "rebondit", "perd une vie"], hint: "« Collide » veut dire « entrer en collision »." },
+      { q: "Dans Roblox Studio, la liste de tous les objets du jeu s'appelle…", o: ["l'Explorer", "le Chat", "le Lobby"] },
+      { q: "Une porte s'ouvre 3 secondes toutes les 10 secondes. Combien de fois en 1 minute ?", o: ["6", "3", "20"] },
+      { q: "Tu veux un escalier de 12 marches de 2 studs de haut. Quelle hauteur fait-il ?", o: ["24 studs", "14 studs", "6 studs"] },
+      { q: "Un joueur gagne 20 pièces par minute. En combien de temps a-t-il 300 pièces ?", o: ["15 minutes", "20 minutes", "6 minutes"], hint: "Combien de fois 20 dans 300 ?" },
+      { q: "Un ami d'un jeu, que tu n'as jamais vu, veut ton adresse. Que fais-tu ?", o: ["je refuse et j'en parle à un parent", "je la donne", "je donne celle de l'école"] },
+      { q: "Quel est le mot de passe le plus solide ?", o: ["Tortue!Lune47Velo", "123456", "roblox"] }
   ];
   /* Questions dinosaures (7 ans et moins). Le premier élément de "o" est la bonne réponse. */
   const DINOS = [
@@ -519,32 +604,52 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
     { q: "Qui est le plus petit ?", o: ["🐣 un bébé dinosaure", "🦕 un diplodocus", "🦖 un T-Rex"] },
     { q: "Un dinosaure a 4 pattes. Combien de pattes pour 2 dinosaures ?", o: ["8", "6", "4"], hint: "Compte 4, puis encore 4." },
     { q: "Quel mot commence comme « T-Rex » ?", o: ["tapis", "lune", "sac"] },
-    { q: "Quel mot finit comme « dino » ?", o: ["piano", "chat", "lune"] }
+    { q: "Quel mot finit comme « dino » ?", o: ["piano", "chat", "lune"] },
+      { q: "Que veut dire un gros « GRRR » de dinosaure dans une histoire ?", o: ["il est en colère", "il dort", "il est invisible"] },
+      { q: "Les os de dinosaures devenus de la pierre s'appellent…", o: ["des fossiles", "des bonbons", "des coquilles"] },
+      { q: "Où peut-on voir de vrais squelettes de dinosaures ?", o: ["au musée", "à la piscine", "à la boulangerie"] },
+      { q: "Combien de cornes a le tricératops ?", o: ["3", "1", "5"] },
+      { q: "À quoi servaient les grandes dents du T-Rex ?", o: ["à manger de la viande", "à voler", "à nager"] },
+      { q: "À quoi servait le long cou du diplodocus ?", o: ["à attraper des plantes loin de lui", "à creuser des trous", "à voler"] },
+      { q: "Où les mamans dinosaures pondaient-elles leurs œufs ?", o: ["dans un nid", "dans un lit", "dans un panier"] },
+      { q: "Quel dinosaure avait une armure sur le corps ?", o: ["l'ankylosaure", "le diplodocus", "le vélociraptor"] },
+      { q: "Un dinosaure pond 3 œufs, puis encore 2. Combien d'œufs ?", o: ["5", "4", "6"], hint: "Compte 3, puis ajoute 2." },
+      { q: "Il y a 5 dinosaures. 1 s'en va. Combien en reste-t-il ?", o: ["4", "6", "3"], hint: "Lève 5 doigts, puis baisse un doigt." },
+      { q: "Un tricératops a 3 cornes. Combien de cornes pour 2 tricératops ?", o: ["6", "5", "3"], hint: "Compte 3, puis encore 3." },
+      { q: "Des enfants ont-ils déjà joué avec un vrai T-Rex ?", o: ["non, jamais", "oui, hier", "oui, à l'école"] },
+      { q: "Quelle partie du dinosaure est derrière lui ?", o: ["la queue", "le nez", "les yeux"] },
+      { q: "Quel dinosaure est célèbre pour sa très grosse tête et ses petits bras ?", o: ["le T-Rex", "le stégosaure", "le diplodocus"] }
   ];
   function bankFor(age) {
     if (age <= 6) return BANK.toutpetit.concat(BANK.petit.slice(3));
-    if (age <= 7) return BANK.petit.concat(BANK.toutpetit.slice(0, 6));
+    if (age <= 7) return BANK.petit.concat(BANK.toutpetit);
     if (age <= 9) return BANK.petit.concat(BANK.moyen);
     return BANK.moyen.concat(BANK.grand);
   }
-  function makeQuiz(age, count) {
-    let pool = shuffle(bankFor(age));
+  /* Jamais vues d'abord (au hasard), puis de la plus ancienne à la plus récente. */
+  function leastSeenFirst(items, history) {
+    return shuffle(items).map(function (b) { return { b: b, at: history.lastIndexOf(b.q + "|" + b.o[0]) }; })
+      .sort(function (x, y) { return x.at - y.at; }).map(function (x) { return x.b; });
+  }
+  function makeQuiz(age, count, history) {
+    history = history || [];
+    let pool = leastSeenFirst(bankFor(age), history);
     const qs = [];
     const seen = new Set();
     /* Thème favori : au moins 2 questions par défi (1 pour le défi bonus). */
     const theme = age >= 10 ? ROBLOX : age <= 7 ? DINOS : null;
     if (theme) {
-      shuffle(theme).slice(0, count >= 5 ? 2 : 1).forEach(function (b) {
+      leastSeenFirst(theme, history).slice(0, count >= 5 ? 2 : 1).forEach(function (b) {
         seen.add(b.q + "|" + b.o[0]);
         qs.push({ q: b.q, options: shuffle(b.o), answer: b.o[0], hint: b.hint || (age <= 7 ? "Écoute bien la question." : "Relis bien la question.") });
       });
-      pool = shuffle(pool.concat(theme));
+      pool = leastSeenFirst(pool.concat(theme), history);
     }
     let guard = 0;
     while (qs.length < count && guard++ < 50) {
       let item;
-      if (Math.random() < .55 || !pool.length) item = mathQuestion(age);
-      else { const b = pool.pop(); item = { q: b.q, options: shuffle(b.o), answer: b.o[0], hint: b.hint || (age <= 7 ? "Écoute bien la question." : "Relis bien la question.") }; }
+      if (Math.random() < .55 || !pool.length) { item = mathQuestion(age); item.math = true; }
+      else { const b = pool.shift(); item = { q: b.q, options: shuffle(b.o), answer: b.o[0], hint: b.hint || (age <= 7 ? "Écoute bien la question." : "Relis bien la question.") }; }
       const sig = item.visual ? item.q : item.q + "|" + item.answer; /* évite deux « Combien de… ? » identiques */
       if (seen.has(sig)) continue;
       seen.add(sig);
@@ -591,6 +696,10 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
 
   /* Lecture à voix haute, pour les enfants qui ne lisent pas encore seuls. */
   function canSpeak() { return typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance !== "undefined"; }
+  function frenchVoice() {
+    try { return window.speechSynthesis.getVoices().find(function (v) { return /^fr([-_]|$)/i.test(v.lang); }) || null; } catch (e) { return null; }
+  }
+  if (canSpeak()) frenchVoice(); /* certains navigateurs ne chargent la liste des voix qu'à la première demande */
   function speak(text) {
     if (!canSpeak()) return;
     try {
@@ -598,6 +707,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(clean);
       u.lang = "fr-FR"; u.rate = .9;
+      const v = frenchVoice(); if (v) u.voice = v;
       window.speechSynthesis.speak(u);
     } catch (e) { /* voix facultative */ }
   }
@@ -693,7 +803,8 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       else btn = '<button class="btn sm ok" data-a="done" data-id="' + q.id + '">J\'ai fini !</button>';
       h += '<article class="card quest' + (q.cat === "devoirs" ? " boss" : "") + '"><p><span class="cat" style="color:' + cat.color + '">' + cat.label + '</span><br>' +
         '<strong style="font-size:1.1rem">' + esc(q.title) + '</strong><br><span class="muted">' + esc(q.desc) + '</span></p>' +
-        '<div class="side"><span class="reward num">+' + q.reward + ' min</span>' + btn + '</div></article>';
+        '<div class="side"><span class="reward num">+' + q.reward + ' min</span>' +
+        (k.age <= 7 && canSpeak() ? '<button class="btn sm ghost" data-a="sayQuest" data-id="' + q.id + '" aria-label="Écouter la quête ' + esc(q.title) + '">🔊</button>' : '') + btn + '</div></article>';
     });
     h += '</div>';
     return h;
@@ -805,7 +916,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
   }
 
   function viewParent() {
-    const tabs = [["valider", "À valider"], ["enfants", "Enfants"], ["quetes", "Quêtes"], ["reglages", "Réglages"]];
+    const tabs = [["valider", "À valider"], ["essai", "Essai"], ["enfants", "Enfants"], ["quetes", "Quêtes"], ["reglages", "Réglages"]];
     let pendingCount = 0;
     state.kids.forEach(function (k) { const d = today(k); Object.keys(d.q).forEach(function (q) { if (d.q[q] === "pending") pendingCount++; }); });
     let h = '<div class="bar"><button class="link" data-a="lock">‹ Quitter l\'espace parent</button></div><h1>Espace parent</h1>' +
@@ -814,6 +925,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       }).join("") + '</div>';
     if (ui.flash) { h += '<p class="feedback ok">' + esc(ui.flash) + '</p>'; ui.flash = null; }
     if (ui.tab === "valider") h += parentValidate();
+    if (ui.tab === "essai") h += parentTrial();
     if (ui.tab === "enfants") h += parentKids();
     if (ui.tab === "quetes") h += parentQuests();
     if (ui.tab === "reglages") h += parentSettings();
@@ -822,6 +934,8 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
 
   function parentValidate() {
     let h = '<div class="stack">', any = false;
+    const n = trialDay(dayKey());
+    if (n >= 1 && n <= TRIAL_DAYS && !state.trial.log[dayKey()]) h += '<div class="notice bar"><span>Essai, jour ' + n + ' sur ' + TRIAL_DAYS + ' : le relevé de ce soir n\'est pas encore rempli.</span><button class="btn sm" data-a="tab" data-t="essai">Remplir</button></div>';
     state.kids.forEach(function (k) {
       const d = today(k);
       Object.keys(d.q).forEach(function (qid) {
@@ -838,6 +952,110 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
     if (!any) h += '<p class="card muted">Rien à valider pour le moment. Quand un enfant termine une quête, elle apparaît ici.</p>';
     h += '<p class="muted small">« Pas encore » ne retire rien : l\'enfant peut terminer la quête et la redemander.</p></div>';
     return h;
+  }
+
+  /* Numéro du jour d'essai pour une date (1 = premier jour), 0 si l'essai n'a pas commencé à cette date. */
+  function trialDay(key) {
+    if (!state.trial.start) return 0;
+    const n = Math.round((new Date(key + "T12:00:00") - new Date(state.trial.start + "T12:00:00")) / 86400000) + 1;
+    return Math.max(0, n);
+  }
+  function frDate(key) { return new Date(key + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }); }
+  function questsDone(k, key) {
+    const q = ((k.days || {})[key] || {}).q || {};
+    return Object.keys(q).filter(function (id) { return q[id] === "ok"; }).length;
+  }
+  function trialStats(k) {
+    const r = { n: 0, screen: 0, quests: 0, fights: 0 };
+    Object.keys(state.trial.log).forEach(function (key) {
+      const e = state.trial.log[key][k.id]; if (!e) return;
+      r.n++; r.screen += e.screen; r.quests += e.quests; r.fights += e.fights;
+    });
+    r.avg = r.n ? Math.round(r.screen / r.n) : null;
+    r.base = state.trial.base[k.id];
+    r.diff = r.n && r.base !== undefined ? r.avg - r.base : null;
+    return r;
+  }
+  function signed(n) { return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n); }
+  function trialReport() {
+    const lines = ["Le Coffre à Quêtes : relevé de l'essai", "Début : " + frDate(state.trial.start), ""];
+    state.kids.forEach(function (k) {
+      const r = trialStats(k);
+      lines.push(k.name + " : avant l'essai " + (r.base === undefined ? "?" : r.base) + " min/jour ; pendant l'essai " + (r.n ? r.avg + " min/jour" : "aucun relevé") + (r.diff === null ? "" : " (" + signed(r.diff) + ")") + " ; quêtes : " + r.quests + " ; conflits : " + r.fights + " ; soirs notés : " + r.n);
+      Object.keys(state.trial.log).sort().forEach(function (key) {
+        const e = state.trial.log[key][k.id];
+        if (e) lines.push("  J" + trialDay(key) + " " + frDate(key) + " : " + e.screen + " min, quêtes : " + e.quests + ", conflits : " + e.fights + (e.note ? ", " + e.note : ""));
+      });
+      lines.push("");
+    });
+    return lines.join("\n").trim();
+  }
+  function parentTrial() {
+    const t = state.trial, now = dayKey(), n = trialDay(now);
+    let h = '<div class="stack">';
+    if (!t.start) h += voiceCard();
+    if (!t.start) {
+      const ready = state.kids.length && state.kids.every(function (k) { return t.base[k.id] !== undefined; });
+      h += baseCard() + '<section class="card stack"><h3>Démarrer l\'essai</h3><p>Pendant ' + TRIAL_DAYS + ' jours, tu notes chaque soir le temps d\'écran, les quêtes et les conflits. Une minute suffit.</p>' +
+        '<button class="btn block" data-a="startTrial"' + (ready ? "" : " disabled") + '>Démarrer aujourd\'hui</button>' +
+        (ready ? "" : '<p class="muted small">Enregistre d\'abord le point de départ de chaque enfant.</p>') +
+        '<p class="muted small">Fais le relevé toujours sur le même appareil : chacun garde ses propres données.</p></section></div>';
+      return h;
+    }
+    const key = ui.logDay ? yesterdayKey() : now, kn = trialDay(key), logged = t.log[key] || {};
+    const canYesterday = trialDay(yesterdayKey()) >= 1 && trialDay(yesterdayKey()) <= TRIAL_DAYS;
+    h += '<p class="notice">' + (n > TRIAL_DAYS ? "Les " + TRIAL_DAYS + " jours sont passés : regarde le bilan ci-dessous." : "Jour " + n + " sur " + TRIAL_DAYS + ".") + '</p>';
+    if (canYesterday) {
+      h += '<div class="tabs"><button class="tab" aria-pressed="' + !ui.logDay + '" aria-selected="' + !ui.logDay + '" data-a="logDay" data-d="0">Ce soir</button>' +
+        '<button class="tab" aria-pressed="' + !!ui.logDay + '" aria-selected="' + !!ui.logDay + '" data-a="logDay" data-d="1">Hier</button></div>';
+    }
+    if (kn >= 1 && kn <= TRIAL_DAYS) {
+      h += '<section class="card stack"><div class="bar"><h3>Relevé du ' + frDate(key) + '</h3>' + (t.log[key] ? '<span class="pill ok">Enregistré</span>' : '<span class="pill warn">À remplir</span>') + '</div>';
+      state.kids.forEach(function (k) {
+        const e = logged[k.id] || {}, used = ((k.days || {})[key] || {}).used || 0;
+        h += '<h3>' + esc(k.avatar) + ' ' + esc(k.name) + '</h3><div class="grid2">' +
+          '<label class="field">Temps d\'écran (min)<input id="ls-' + k.id + '" type="number" inputmode="numeric" min="0" max="1440" value="' + (e.screen === undefined ? "" : e.screen) + '"></label>' +
+          '<label class="field">Quêtes faites<input id="lq-' + k.id + '" type="number" inputmode="numeric" min="0" max="50" value="' + (e.quests === undefined ? questsDone(k, key) : e.quests) + '"></label>' +
+          '<label class="field">Conflits<input id="lf-' + k.id + '" type="number" inputmode="numeric" min="0" max="50" value="' + (e.fights === undefined ? 0 : e.fights) + '"></label></div>' +
+          '<label class="field">Remarque (facultatif)<input id="ln-' + k.id + '" maxlength="120" value="' + esc(e.note || "") + '"></label>' +
+          '<p class="muted small num">Minutes du coffre utilisées sur cet appareil : ' + used + '</p>';
+      });
+      h += '<button class="btn block" data-a="saveLog" data-day="' + key + '">Enregistrer le relevé</button>' +
+        '<p class="muted small">Mets le temps d\'écran total de la journée (Boussole, télé, console), pas seulement celui du coffre.</p></section>';
+    }
+    h += '<section class="card stack"><h3>Bilan</h3>';
+    state.kids.forEach(function (k) {
+      const r = trialStats(k);
+      h += '<div class="bar"><strong>' + esc(k.avatar) + ' ' + esc(k.name) + '</strong>' + (r.diff === null ? "" : '<span class="pill num ' + (r.diff <= 0 ? "ok" : "warn") + '">' + signed(r.diff) + ' min par jour</span>') + '</div>' +
+        '<p class="num">' + (r.n ? "Écran : " + r.avg + " min par jour" + (r.base === undefined ? "" : " (avant l'essai : " + r.base + ")") + "<br>Quêtes : " + r.quests + " · Conflits : " + r.fights + " · Soirs notés : " + r.n : "Aucun relevé pour l'instant.") + '</p>';
+    });
+    h += '<button class="btn sm ghost" style="align-self:flex-start" data-a="report">Copier le détail jour par jour</button>';
+    if (ui.report) h += '<label class="field">Détail (à coller dans un message ou une note)<textarea id="report" rows="8" readonly>' + esc(ui.report) + '</textarea></label>';
+    h += '</section>';
+    const missing = state.kids.some(function (k) { return t.base[k.id] === undefined; });
+    if (missing) h += baseCard();
+    if (t.voice !== "ok") h += voiceCard();
+    h += ui.confirm && ui.confirm.type === "resetTrial"
+      ? '<div class="row"><button class="btn sm danger" data-a="resetTrial">Effacer les relevés et recommencer</button><button class="btn sm ghost" data-a="cancel">Annuler</button></div>'
+      : '<button class="link" style="align-self:flex-start;color:var(--bad)" data-a="askResetTrial">Recommencer l\'essai</button>';
+    return h + '</div>';
+  }
+  function voiceCard() {
+    const v = state.trial.voice;
+    let h = '<section class="card stack"><div class="bar"><h3>Lecture à voix haute</h3>' + (v === "ok" ? '<span class="pill ok">Marche</span>' : v === "ko" ? '<span class="pill warn">Ne marche pas</span>' : '<span class="pill">À tester</span>') + '</div>';
+    if (!canSpeak()) return h + '<p>Ce navigateur ne sait pas lire à voix haute. Ouvre l\'appli dans Chrome.</p></section>';
+    h += '<p>À faire sur la tablette : monte le volume, puis appuie sur le bouton.</p><button class="btn sm" style="align-self:flex-start" data-a="testVoice">🔊 Tester la voix</button>';
+    if (ui.voiceTest) h += '<p><strong>As-tu entendu une phrase en français ?</strong></p><div class="row"><button class="btn sm ok" data-a="voiceRes" data-r="ok">Oui</button><button class="btn sm ghost" data-a="voiceRes" data-r="ko">Non</button></div>';
+    if (v === "ko") h += '<p class="feedback try">Vérifie le volume « multimédia ». Puis, dans les paramètres Android, cherche « synthèse vocale », choisis le moteur Google et installe la voix française. Refais ensuite le test.</p>';
+    return h + '</section>';
+  }
+  function baseCard() {
+    return '<section class="card stack"><h3>Point de départ</h3><p>Combien de temps d\'écran par jour, en moyenne, avant l\'essai ?</p><div class="grid2">' +
+      state.kids.map(function (k) {
+        const b = state.trial.base[k.id];
+        return '<label class="field">' + esc(k.name) + ' (min par jour)<input id="lb-' + k.id + '" type="number" inputmode="numeric" min="0" max="1440" value="' + (b === undefined ? "" : b) + '"></label>';
+      }).join("") + '</div><button class="btn sm" style="align-self:flex-start" data-a="saveBase">Enregistrer</button>' +
+      '<p class="muted small">Regarde la moyenne des 7 derniers jours dans Boussole ou dans « Bien-être numérique » d\'Android.</p></section>';
   }
 
   function parentKids() {
@@ -912,7 +1130,10 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
     const k = kidById(ui.kidId || (state.session && state.session.kidId));
     if (!k) return;
     const count = mode === "bonus" ? 3 : 5;
-    ui.quiz = { mode: mode, kidId: k.id, qs: makeQuiz(k.age, count), i: 0, wrong: [], solved: false, results: [], score: 0, need: mode === "bonus" ? 2 : 3.5, feedback: null, finished: false, gained: 0 };
+    const qs = makeQuiz(k.age, count, k.seen);
+    k.seen = (k.seen || []).concat(qs.filter(function (q) { return !q.math; }).map(function (q) { return q.q + "|" + q.answer; })).slice(-300);
+    save();
+    ui.quiz = { mode: mode, kidId: k.id, qs: qs, i: 0, wrong: [], solved: false, results: [], score: 0, need: mode === "bonus" ? 2 : 3.5, feedback: null, finished: false, gained: 0 };
     go("quiz");
     if (k.age <= 7) speakQuestion();
   }
@@ -928,7 +1149,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
         const room = Math.max(0, capFor(k) - d.earned);
         const add = Math.min(state.settings.bonusMin, room);
         d.earned += add; k.xp += 5; touchStreak(k);
-        if (state.session && state.session.kidId === k.id && !state.session.finished) state.session.end += add * 60000;
+        if (state.session && state.session.kidId === k.id && !state.session.finished) { state.session.end += add * 60000; d.used = (d.used || 0) + add; }
         z.gained = add;
       } else {
         z.gained = award(k, state.settings.quizReward, 10);
@@ -948,7 +1169,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       ui.pinMode = state.pin ? "enter" : "create";
       go("pin");
     },
-    lock: function () { go(ui.kidId ? "kid" : "home"); },
+    lock: function () { ui.logDay = 0; ui.report = null; ui.voiceTest = false; go(ui.kidId ? "kid" : "home"); },
     key: function (b) {
       const k = b.dataset.k;
       if (k === "del") { ui.pin = ui.pin.slice(0, -1); render(); return; }
@@ -973,6 +1194,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
     },
     quiz: function () { startQuiz("eclair"); },
     say: function () { speakQuestion(); },
+    sayQuest: function (b) { const q = state.quests.find(function (x) { return x.id === b.dataset.id; }); if (q) speak(q.title + ". " + q.desc); },
     bonus: function () { startQuiz("bonus"); },
     noBonus: function () { if (state.session) { state.session.bonus = "declined"; save(); } render(); },
     answer: function (b) {
@@ -992,6 +1214,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
         }
       }
       render();
+      if (youngQuiz()) speak(z.feedback.text);
     },
     next: function () {
       const z = ui.quiz;
@@ -1005,6 +1228,7 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       const k = kidById(ui.kidId), m = parseInt(b.dataset.m, 10);
       if (!k || m > k.minutes || activeSession()) return;
       k.minutes -= m;
+      today(k).used = (today(k).used || 0) + m;
       const now = Date.now();
       state.session = { kidId: k.id, start: now, end: now + m * 60000, bonus: "none", finished: false };
       save(); go("timer");
@@ -1015,7 +1239,11 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       const s = state.session; if (!s) return;
       const k = kidById(s.kidId);
       const refund = Math.floor(Math.max(0, s.end - Date.now()) / 60000);
-      if (k) { k.minutes += refund; k.xp += 5; }
+      if (k) {
+        k.minutes += refund; k.xp += 5;
+        const day = (k.days || {})[dayKey(new Date(s.start))];
+        if (day) day.used = Math.max(0, (day.used || 0) - refund);
+      }
       state.session = null; save();
       ui.flash = refund ? "Bravo ! " + refund + " min sont retournées dans ton coffre." : "Bravo de t'être arrêté !";
       go("kid");
@@ -1066,6 +1294,36 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
       save(); render();
     },
     delQuest: function (b) { state.quests = state.quests.filter(function (q) { return q.id !== b.dataset.id; }); save(); render(); },
+    testVoice: function () { ui.voiceTest = true; speak("Bonjour ! Je suis la voix du coffre à quêtes. Quel dinosaure a trois cornes sur la tête ?"); render(); },
+    voiceRes: function (b) { state.trial.voice = b.dataset.r; ui.voiceTest = false; if (b.dataset.r === "ok") ui.flash = "La voix marche sur cet appareil."; save(); render(); },
+    saveBase: function () {
+      let miss = false;
+      state.kids.forEach(function (k) {
+        const v = clampInt(document.getElementById("lb-" + k.id).value, 0, 1440, null);
+        if (v === null) miss = true; else state.trial.base[k.id] = v;
+      });
+      save(); ui.flash = miss ? "Enregistré. Il manque encore un enfant." : "Point de départ enregistré."; render();
+    },
+    startTrial: function () { state.trial.start = dayKey(); state.trial.log = {}; ui.logDay = 0; save(); ui.flash = "L'essai commence aujourd'hui. Reviens ici ce soir pour le premier relevé."; render(); window.scrollTo(0, 0); },
+    logDay: function (b) { ui.logDay = parseInt(b.dataset.d, 10); render(); },
+    saveLog: function (b) {
+      const entry = Object.assign({}, state.trial.log[b.dataset.day]);
+      const get = function (p, k) { return document.getElementById(p + k.id); };
+      const empty = state.kids.find(function (k) { return clampInt(get("ls-", k).value, 0, 1440, null) === null; });
+      if (empty) { get("ls-", empty).focus(); get("ls-", empty).placeholder = "À remplir"; return; }
+      state.kids.forEach(function (k) {
+        entry[k.id] = { screen: clampInt(get("ls-", k).value, 0, 1440, 0), quests: clampInt(get("lq-", k).value, 0, 50, 0), fights: clampInt(get("lf-", k).value, 0, 50, 0), note: get("ln-", k).value.trim() };
+      });
+      state.trial.log[b.dataset.day] = entry; ui.report = null; save();
+      ui.flash = "Relevé enregistré."; render(); window.scrollTo(0, 0);
+    },
+    report: function () {
+      ui.report = trialReport(); render();
+      const el = document.getElementById("report"); el.select();
+      try { navigator.clipboard.writeText(ui.report).catch(function () { /* le texte reste sélectionné à l'écran */ }); } catch (e) { /* idem */ }
+    },
+    askResetTrial: function () { ui.confirm = { type: "resetTrial" }; render(); },
+    resetTrial: function () { state.trial.start = null; state.trial.log = {}; ui.confirm = null; ui.report = null; save(); render(); },
     changePin: function () { ui.pin = ""; ui.pinFirst = ""; ui.pinMode = "create"; go("pin"); },
     askWipe: function () { ui.confirm = { type: "wipe" }; render(); },
     wipe: function () {
