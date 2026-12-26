@@ -286,7 +286,23 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
     { id: "s-15", cat: "construire", minAge: 8, title: "La réaction en chaîne", desc: "Avec des dominos ou des livres, crée une chute en chaîne d'au moins 10 pièces." },
     { id: "s-16", cat: "lecture", minAge: 8, title: "Le reporter", desc: "Pose 5 questions à un adulte sur son enfance et note ses réponses." },
     { id: "s-17", cat: "imaginer", minAge: 10, title: "Le plan de ton jeu", desc: "Dessine sur papier la carte d'un niveau : départ, pièges, bonus, arrivée." },
-    { id: "s-18", cat: "bouger", minAge: 10, title: "Le chef cuisinier", desc: "Prépare un goûter ou un plat simple avec un parent." }
+    { id: "s-18", cat: "bouger", minAge: 10, title: "Le chef cuisinier", desc: "Prépare un goûter ou un plat simple avec un parent." },
+    { id: "s-19", cat: "imaginer", maxAge: 7, title: "Le théâtre des doudous", desc: "Joue une petite histoire avec tes doudous devant quelqu'un." },
+    { id: "s-20", cat: "bouger", maxAge: 7, title: "La statue de dino", desc: "Mets de la musique et danse. Quand elle s'arrête, fais une statue de dinosaure !" },
+    { id: "s-21", cat: "construire", maxAge: 7, title: "Le garage des robots", desc: "Fabrique un garage pour tes petites voitures ou tes robots." },
+    { id: "s-22", cat: "lecture", maxAge: 7, title: "Le livre à l'envers", desc: "Regarde les images d'un livre et invente une nouvelle histoire à raconter." },
+    { id: "s-23", cat: "bouger", maxAge: 7, title: "Le chasseur de couleurs", desc: "Choisis une couleur et trouve 6 objets de cette couleur. Range-les ensuite." },
+    { id: "s-24", cat: "imaginer", maxAge: 7, title: "La carte au trésor", desc: "Dessine une carte de la maison avec une croix, puis fais chercher le trésor." },
+    { id: "s-25", cat: "construire", maxAge: 7, title: "Le dino en objets", desc: "Pose des objets par terre pour former un grand dinosaure." },
+    { id: "s-26", cat: "bouger", maxAge: 7, title: "Le petit serveur", desc: "Aide à mettre la table et compte les assiettes, les verres et les cuillères." },
+    { id: "s-27", cat: "lecture", minAge: 8, title: "Le message codé", desc: "Invente un code secret, écris un message et fais-le déchiffrer à quelqu'un." },
+    { id: "s-28", cat: "construire", minAge: 8, title: "La tour de papier", desc: "Avec 10 feuilles et du ruban adhésif, construis la tour la plus haute possible." },
+    { id: "s-29", cat: "imaginer", minAge: 8, title: "Le prof d'un jour", desc: "Apprends à quelqu'un une chose que tu sais bien faire." },
+    { id: "s-30", cat: "bouger", minAge: 8, title: "Le défi des 5 exercices", desc: "Choisis 5 exercices de sport et fais 10 répétitions de chacun, à ton rythme." },
+    { id: "s-31", cat: "lecture", minAge: 8, title: "Le journal du jour", desc: "Écris un petit article sur ta journée : un titre, un dessin et 5 phrases." },
+    { id: "s-32", cat: "construire", minAge: 8, title: "L'avion champion", desc: "Plie 2 avions en papier différents et mesure lequel va le plus loin." },
+    { id: "s-33", cat: "imaginer", minAge: 8, title: "Le personnage inventé", desc: "Dessine un héros de jeu et note ses 3 pouvoirs et son point faible." },
+    { id: "s-34", cat: "bouger", minAge: 8, title: "Mission grand rangement", desc: "Range un tiroir ou une étagère, avec une photo avant et une photo après." }
   ].map(function (q) { return Object.assign({ reward: 15, surprise: true }, q); });
   /* Collection : "s" est le compteur de l'enfant, "n" le nombre à atteindre. */
   const BADGES = [
@@ -542,7 +558,61 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
     for (let i = 0; i < deltas.length && set.size < 4; i++) { const v = ans + deltas[i]; if (v >= 0) set.add(v); }
     return shuffle(Array.from(set).map(String));
   }
+  /* Bonne réponse, puis erreurs plausibles : 4 choix différents au maximum. */
+  function pick(ans, wrong) { return shuffle(Array.from(new Set([ans].concat(shuffle(wrong)).map(String))).slice(0, 4)); }
+  /* Formes de calcul en plus pour les petits (6 ans et moins). */
+  function youngMath() {
+    const r = rnd(1, 5);
+    if (r === 1) {
+      const n = rnd(3, 7), b = rnd(1, 2);
+      return { q: "Il y a " + n + " robots. " + b + (b > 1 ? " s'en vont." : " s'en va.") + " Combien en reste-t-il ?", visual: "🤖".repeat(n), options: numOptions(n - b, 1, true), answer: String(n - b), hint: "Cache " + b + (b > 1 ? " robots" : " robot") + " avec ta main et compte les autres." };
+    }
+    if (r === 2) {
+      const n = rnd(3, 18);
+      return { q: "Quel nombre vient juste après " + n + " ?", options: numOptions(n + 1, 1, true), answer: String(n + 1), hint: "Compte à voix haute jusqu'à " + n + ", puis encore un." };
+    }
+    if (r === 3) {
+      const n = rnd(1, 12), s = n + ", " + (n + 1) + ", " + (n + 2);
+      return { q: s + "… et après ?", options: numOptions(n + 3, 1, true), answer: String(n + 3), hint: "Compte de un en un." };
+    }
+    if (r === 4) {
+      const L = shuffle(Array.from({ length: 15 }, function (_, i) { return i + 1; })).slice(0, 3), m = Math.max.apply(null, L);
+      return { q: "Quel est le plus grand nombre : " + L.join(", ") + " ?", say: "Quel est le plus grand nombre ?", options: shuffle(L.map(String)), answer: String(m), hint: "Celui qu'on dit en dernier quand on compte." };
+    }
+    const P = shuffle([["🦖", "le dinosaure 🦖"], ["🤖", "le robot 🤖"], ["🥚", "l'œuf 🥚"]]), a = P[0], b = P[1], c = P[2];
+    const three = Math.random() < .4;
+    return { q: "Qui vient après dans la suite ?", visual: three ? a[0] + b[0] + c[0] + a[0] + b[0] : a[0] + b[0] + a[0] + b[0] + a[0], options: shuffle([a[1], b[1], c[1]]), answer: three ? c[1] : b[1], hint: "Dis la suite à voix haute, depuis le début." };
+  }
+  /* Formes de calcul en plus pour les grands (10 ans et plus). */
+  function bigMath() {
+    const r = rnd(1, 9);
+    if (r === 1) { const a = rnd(125, 480), b = rnd(115, 390); return { q: a + " + " + b + " = ?", options: pick(a + b, [a + b + 10, a + b - 10, a + b + 100, a + b - 1]), answer: String(a + b), hint: "Unités, puis dizaines, puis centaines. Attention aux retenues." }; }
+    if (r === 2) { const b = rnd(115, 390), d = rnd(105, 480); return { q: (b + d) + " − " + b + " = ?", options: pick(d, [d + 10, d - 10, d + 100, d + 1]), answer: String(d), hint: "Vérifie : ta réponse + " + b + " doit donner " + (b + d) + "." }; }
+    if (r === 3) { const a = rnd(3, 9), b = rnd(3, 9); return { q: "? × " + a + " = " + (a * b), options: pick(b, [b + 1, b - 1, b + 2, b - 2]), answer: String(b), hint: "Cherche dans la table de " + a + "." }; }
+    if (r === 4) {
+      const p = [10, 25, 50][rnd(0, 2)], n = 20 * rnd(2, 15), v = n * p / 100;
+      return { q: p + " % de " + n + " = ?", options: pick(v, [v * 2, v + 5, n - v, v + 10]), answer: String(v), hint: p === 10 ? "10 %, c'est diviser par 10." : p === 25 ? "25 %, c'est un quart : la moitié de la moitié." : "50 %, c'est la moitié." };
+    }
+    if (r === 5) { const a = rnd(2, 12), b = rnd(2, 6), c = rnd(3, 6), v = a + b * c; return { q: a + " + " + b + " × " + c + " = ?", options: pick(v, [(a + b) * c, v + c, v - 1, a + b + c]), answer: String(v), hint: "La multiplication se fait avant l'addition." }; }
+    if (r === 6) {
+      const x = rnd(11, 49), y = rnd(11, 49), f = function (n) { return String(n / 10).replace(".", ","); };
+      return { q: f(x) + " + " + f(y) + " = ?", options: pick(f(x + y), [f(x + y + 10), f(x + y - 1), f(x + y + 1), f(x + y - 10)]), answer: f(x + y), hint: "Aligne les virgules." };
+    }
+    if (r === 7) {
+      const s = rnd(2, 9), d = rnd(1, 20), L = [d, d + s, d + 2 * s, d + 3 * s], v = d + 4 * s;
+      return { q: "Continue la suite : " + L.join(", ") + "…", options: pick(v, [v + 1, v - 1, v + s, v + 2]), answer: String(v), hint: "De combien avance-t-on à chaque fois ?" };
+    }
+    if (r === 8) {
+      const a = rnd(6, 12), b = rnd(3, 5), per = Math.random() < .5, v = per ? 2 * (a + b) : a * b;
+      return { q: "Un rectangle mesure " + a + " cm sur " + b + " cm. Quel" + (per ? " est son périmètre (en cm) ?" : "le est son aire (en cm²) ?"), options: pick(v, [per ? a * b : 2 * (a + b), a + b, v + 2, v + 10]), answer: String(v), hint: per ? "Périmètre = le tour : ajoute les 4 côtés." : "Aire = longueur × largeur." };
+    }
+    const h = rnd(8, 19), m = 5 * rnd(6, 11), d = 5 * rnd(7, 11), e = h * 60 + m + d;
+    const f = function (n) { return Math.floor(n / 60) + " h " + String(n % 60).padStart(2, "0"); };
+    return { q: "Il est " + f(h * 60 + m) + ". Quelle heure sera-t-il dans " + d + " minutes ?", options: pick(f(e), [f(e + 10), f(e - 5), f(e + 60), f(e - 10)]), answer: f(e), hint: "Va d'abord jusqu'à l'heure pile, puis ajoute le reste." };
+  }
   function mathQuestion(age) {
+    if (age <= 6 && Math.random() < .6) return youngMath();
+    if (age >= 10 && Math.random() < .7) return bigMath();
     let q, ans, spread = 3;
     if (age <= 6) {
       const pics = [["🦖", "Combien de dinosaures ?"], ["🦕", "Combien de dinosaures ?"], ["🤖", "Combien de robots ?"], ["🥚", "Combien d'œufs de dino ?"]][rnd(0, 3)];
