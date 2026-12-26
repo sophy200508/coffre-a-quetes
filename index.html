@@ -1327,10 +1327,12 @@ hr { border: 0; border-top: 2px dashed var(--line); margin: 4px 0; width: 100%; 
     return h;
   }
 
+  /* Dans une page intégrée (claude.ai), les téléchargements sont bloqués : seule la copie en texte est proposée. */
+  const EMBEDDED = window.self !== window.top || !!window.claude;
   function backupCard() {
     const R = ui.restore;
     let h = '<section class="card stack"><h3>Sauvegarde</h3><p>Garde une copie des coffres, des quêtes et des relevés de l\'essai. Elle sert aussi à passer sur un autre appareil.</p>' +
-      '<div class="row"><button class="btn sm" data-a="backup">Télécharger une sauvegarde</button><button class="btn sm ghost" data-a="backupCopy">Copier en texte</button></div>' +
+      '<div class="row">' + (EMBEDDED ? '' : '<button class="btn sm" data-a="backup">Télécharger une sauvegarde</button>') + '<button class="btn sm' + (EMBEDDED ? '' : ' ghost') + '" data-a="backupCopy">Copier en texte</button></div>' +
       '<p class="muted small">' + (state.lastBackup ? "Dernière sauvegarde : " + frDate(state.lastBackup) + ". " : "Aucune sauvegarde pour l\'instant. ") + 'Elle contient les prénoms : garde-la pour toi. Le code parent n\'y est pas.</p>';
     if (ui.backupText) h += '<label class="field">Texte à coller dans une note<textarea id="backup-text" rows="4" readonly>' + esc(ui.backupText) + '</textarea></label>';
     h += '<hr><h3>Restaurer</h3>';
